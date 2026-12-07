@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-11-27.6">
+<meta name="ll-build" content="2026-12-07.1">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -991,6 +991,8 @@ main{padding:16px 14px 60px}.mast-in{padding:11px 14px}nav{padding:0 8px}nav but
 /* Standings on a phone: the club name was cut to "Osb…"; the manager as "N. Daman"
    fits and says who it is. Desktop shows the club name as before. */
 .standtbl .gmshort{display:none}
+.standtbl small.crk{display:block;font:500 var(--t1) var(--body);color:var(--dim);line-height:1.1}
+.standtbl small.crk.top{color:var(--amber)}
 /* Phone: the masthead stacked four rows before any content. */
 @media(max-width:640px){
   /* The tab bar is fixed to the bottom here, so the header need not follow the
@@ -14787,10 +14789,15 @@ document.addEventListener('click',e=>{ const b=e.target&&e.target.closest&&e.tar
 function drawStandBox(B){
   const box=$(B.box); if(!box) return;
   const scored=Object.keys(SCORE.days||{}).sort(), cap=SCORE.cap||920, last=scored[scored.length-1];
-  const mode=['tot','night','roto'].includes(STANDMODE)?STANDMODE:'tot';
+  const mode=['tot','night','roto','pg','at'].includes(STANDMODE)?STANDMODE:'tot';
+  /* Per game and At 920 (2026-12-07, Nathan's ask): each club's counting totals
+     divided by its games played, and that rate carried to the cap, so a club that
+     has played more games is not ahead for that alone. Roto is ranked on the
+     per-game numbers (standingsFor(…, true), the race chart's rule). */
+  const pgm=mode==='pg'||mode==='at';
   const mb=$(B.mode);
   if(mb){
-    mb.innerHTML=`<div class="toggle" role="group" aria-label="Standings view">${[['tot','Totals'],['night','Last night'],['roto','Roto points']]
+    mb.innerHTML=`<div class="toggle" role="group" aria-label="Standings view">${[['tot','Totals'],['night','Last night'],['roto','Roto points'],['pg','Per game'],['at',`At ${cap}`]]
       .map(([k,l])=>`<button type="button" data-sm="${k}" aria-pressed="${k===mode}">${l}</button>`).join('')}</div>`;
     mb.querySelectorAll('[data-sm]').forEach(b=>b.onclick=()=>{
       STANDMODE=b.dataset.sm; try{ localStorage.setItem('ll_standmode',STANDMODE); }catch(e){}
@@ -14813,14 +14820,15 @@ function drawStandBox(B){
   const lt=liveTotals(), lday=lt&&LIVENOW.day;
   if(mb){ const nb=mb.querySelector('[data-sm="night"]'); if(nb) nb.textContent=lt?'Tonight (live)':'Last night'; }
   const rows=mode==='night'?(lt?standingsFor({[lday]:lt}):last?standingsFor({[last]:SCORE.days[last]}):[])
-    :win?standingsFor(Object.fromEntries(scored.filter(d=>d>=win.from&&d<=win.to).map(d=>[d,SCORE.days[d]])))
-    :lt?standingsFor({...SCORE.days,[lday]:lt})
+    :win?standingsFor(Object.fromEntries(scored.filter(d=>d>=win.from&&d<=win.to).map(d=>[d,SCORE.days[d]])),pgm)
+    :lt?standingsFor({...SCORE.days,[lday]:lt},pgm)
+    :pgm?standingsFor(SCORE.days||{},true)
     :(SCORE.standings||[]);
   const stl=liveStale();
   const livetag=(lt&&!win?` \u00b7 <span class="livetag">live</span> tonight so far, ${htmlEsc(liveStamp())}`:'')
     +(stl&&!win?` \u00b7 <span class="bad">${htmlEsc(stl)}</span>`:'');
   /* Tonight's movement beside each club's place and roto total (season view only). */
-  const race=lt&&!win&&mode!=='night'?liveRace():null;
+  const race=lt&&!win&&mode!=='night'&&!pgm?liveRace():null;
   const wk=win;   // a window is drawn like the old week: games without the cap
   const played=rows.some(r=>r.tot.GP>0);
   const dto=daysToOpener();
@@ -14830,15 +14838,20 @@ function drawStandBox(B){
     : mode==='night' ? (lt?`${htmlEsc(shortDay(lday))}${livetag}`:htmlEsc(shortDay(last)))
     : wk ? `Last ${wk.n} days \u00b7 ${htmlEsc(shortDay(wk.from))} \u2013 ${htmlEsc(shortDay(wk.to))}`
     : `Through ${htmlEsc(shortDay(last))}${livetag}`;
+  if($(B.note)&&pgm&&scored.length) $(B.note).innerHTML+=` \u00b7 ${mode==='pg'?'per game played':`each club's per-game rate over ${cap} games`}; percentages as they are; roto ranked on the rate`;
   if(!played){ box.innerHTML=''; return; }
   const roto=mode==='roto';
   const CK={fg:'FG%',ft:'FT%',p3:'P3',reb:'REB',ast:'AST',stl:'STL',blk:'BLK',to:'TO',pts:'PTS'};
   const K=SORTS[B.sort]||{col:'tot',desc:true};
+  const perv=(r,k)=>!pgm?r.tot[k]:r.tot.GP?r.tot[k]/r.tot.GP*(mode==='at'?cap:1):null;
   const sv=(r,c)=>c==='rank'?r.rank:c==='club'?r.club:c==='gp'?r.tot.GP:c==='tot'?r.pts
-    :roto?r.cat[CK[c]]:({fg:r.pct.FG,ft:r.pct.FT,p3:r.tot.P3,reb:r.tot.REB,ast:r.tot.AST,stl:r.tot.STL,blk:r.tot.BLK,to:r.tot.TO,pts:r.tot.PTS})[c];
+    :roto?r.cat[CK[c]]:({fg:r.pct.FG,ft:r.pct.FT,p3:perv(r,'P3'),reb:perv(r,'REB'),ast:perv(r,'AST'),stl:perv(r,'STL'),blk:perv(r,'BLK'),to:perv(r,'TO'),pts:perv(r,'PTS')})[c];
+  /* Each cell's place in its category, under the number (Per game / At 920 only). */
+  const crk=(r,c)=>1+rows.filter(o=>o.cat[CK[c]]>r.cat[CK[c]]).length;
+  const num=v=>v==null?'\u2014':mode==='at'?Math.round(v).toLocaleString('en-US'):v.toFixed(1);
   const shown=rows.slice().sort((a,b)=>cmp(sv(a,K.col),sv(b,K.col),K.desc));
   const pct=v=>v?v.toFixed(3).replace(/^0/,''):'—';
-  const val=(r,c)=>roto?r.cat[CK[c]]:c==='fg'?pct(r.pct.FG):c==='ft'?pct(r.pct.FT):sv(r,c);
+  const val=(r,c)=>roto?r.cat[CK[c]]:c==='fg'?pct(r.pct.FG):c==='ft'?pct(r.pct.FT):pgm?num(sv(r,c)):sv(r,c);
   const mine=me&&!isComm()?me:(B.sort==='mestand'?meTeam():null);
   box.innerHTML=`<div class="scroller" data-cap="1" data-pin2="1"><table id="${B.tbl}" class="standtbl"><thead><tr>
       <th class="l" data-k="rank">#</th><th class="l" data-k="club">Club</th><th data-k="gp">${mode==='night'?'G':'Games'}</th>
@@ -14848,8 +14861,8 @@ function drawStandBox(B){
       <td class="l">${r.rank}${race&&race[r.club]&&race[r.club].rank!==race[r.club].rank0
         ?(race[r.club].rank<race[r.club].rank0?` <small class="up" title="Up from ${race[r.club].rank0} tonight">\u25B2${race[r.club].rank0-race[r.club].rank}</small>`
           :` <small class="dn" title="Down from ${race[r.club].rank0} tonight">\u25BC${race[r.club].rank-race[r.club].rank0}</small>`):''}</td><td class="l">${clubBadge(r.club)}<button type="button" class="clublink${gmShort(r.club)?' hasgm':''}" data-clubgo="${htmlEsc(r.club)}" title="Open ${htmlEsc(r.club)}"><span class="cn">${htmlEsc(r.club)}</span>${gmShort(r.club)?`<span class="gmshort">${htmlEsc(gmShort(r.club))}</span>`:''}</button>${gmName(r.club)?`<div class="histnames">${htmlEsc(gmName(r.club))}</div>`:''}</td>
-      <td class="${mode==='tot'&&!wk&&r.tot.GP>=cap?'bad':''}">${mode==='tot'&&!wk?`${r.tot.GP}<span class="gpcap"> / ${cap}</span>`:r.tot.GP}</td>
-      ${Object.keys(CK).map(c=>`<td>${val(r,c)}</td>`).join('')}
+      <td class="${(mode==='tot'||pgm)&&!wk&&r.tot.GP>=cap?'bad':''}">${(mode==='tot'||pgm)&&!wk?`${r.tot.GP}<span class="gpcap"> / ${cap}</span>`:r.tot.GP}</td>
+      ${Object.keys(CK).map(c=>`<td>${val(r,c)}${pgm?`<small class="crk${crk(r,c)===1?' top':''}">${ordinal(crk(r,c))}</small>`:''}</td>`).join('')}
       <td class="rating rotot">${r.pts}${race&&race[r.club]&&race[r.club].pts?` <small class="rdelta ${race[r.club].pts>0?'up':'dn'}" title="Tonight so far">${sgn(race[r.club].pts)}</small>`:''}</td></tr>`).join('')}</tbody></table></div>`;
   sortable(B.tbl,B.sort,'tot',true); redraw[B.sort]=drawStandings;
 }
