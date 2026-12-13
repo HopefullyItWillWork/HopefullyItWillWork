@@ -449,6 +449,9 @@ are shown as "locked in". Drops away once the morning's scoring has the night.
   per update; `heatOf()` over the last eight minutes: 7+ points or 2 threes is
   heating up, 12+ or 3 is on fire. A flame by the name in the lineup (`heatTag()`,
   flames only below 1240px). Approximate: there is no play-by-play.
+- **Minutes everywhere live** (2026-12-13): Court Mode's player tiles ("22 pts · 31 min"),
+  Home's Last night's best, /heatcheck and the Kobe watch bar carry minutes played
+  (`minTxt()`); the Tonight view and Court Mode's scoreboard already had MIN.
 - **Championship banners**: titles belong to the manager (`managerOf()`: the manager
   on file, else the one a manager-named club names), read from HIST rk 1
   (`titlesOf()`). Pennants beside the club name on My Team and the club page
