@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-07.1">
+<meta name="ll-build" content="2026-12-13.1">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -13037,7 +13037,7 @@ async function drawHomeBest(){
       box.innerHTML=!rows?'<div class="empty">Loading…</div>':!rows.length?'<div class="empty">No box scores for last night.</div>'
         :`<div class="hbest">${rows.map(r=>`<div>${headshot(r.n)}<b class="pname" data-player="${htmlEsc(r.n)}">${htmlEsc(r.n)}</b>
         <span>${htmlEsc(r.nba)}</span>
-        <span class="mono">${r.s.PTS||0} pts · ${r.s.TRB||0} reb · ${r.s.AST||0} ast</span></div>`).join('')}</div>`;
+        <span class="mono">${r.s.PTS||0} pts · ${r.s.TRB||0} reb · ${r.s.AST||0} ast${minTxt(r.s)}</span></div>`).join('')}</div>`;
       return;
     }
   }
@@ -13058,8 +13058,10 @@ async function drawHomeBest(){
   box.innerHTML=!rows?'<div class="empty">Loading\u2026</div>':!rows.length?'<div class="empty">No box scores for that night.</div>'
     :`<div class="hbest">${rows.map(r=>`<div>${headshot(r.n)}<b class="pname" data-player="${htmlEsc(r.n)}">${htmlEsc(r.n)}</b>
         <span class="${r.club===me?'mine':''}">${clubBadge(r.club)}${htmlEsc(r.club===me?'You':r.club)}</span>
-        <span class="mono">${r.s.PTS||0} pts \u00b7 ${r.s.TRB||0} reb \u00b7 ${r.s.AST||0} ast${(r.s.STL||0)+(r.s.BLK||0)>=3?` \u00b7 ${r.s.STL||0} stl ${r.s.BLK||0} blk`:''}</span></div>`).join('')}</div>`;
+        <span class="mono">${r.s.PTS||0} pts \u00b7 ${r.s.TRB||0} reb \u00b7 ${r.s.AST||0} ast${(r.s.STL||0)+(r.s.BLK||0)>=3?` \u00b7 ${r.s.STL||0} stl ${r.s.BLK||0} blk`:''}${minTxt(r.s)}</span></div>`).join('')}</div>`;
 }
+/* Minutes on the floor, where the line carries them: " · 34 min". */
+const minTxt=s=>s&&+s.MP>0?` \u00b7 ${Math.round(+s.MP)} min`:'';
 const ordinal=n=>n+(['th','st','nd','rd'][(n%100>10&&n%100<14)?0:(n%10<4?n%10:0)]||'th');
 /* Any button carrying data-go opens that page — Home's shortcuts use it. */
 document.addEventListener('click',e=>{
@@ -14095,7 +14097,7 @@ function ltCastHtml(){
       return {n:p.n,st:start.has(canon(p.n)),ln,heat:streak[nameKey(canon(p.n))]||0,stat:ln?'played':gs==='in'?'live':gs==='post'?'dnp':'pre'}; })
     .sort((a,b)=>(b.st-a.st)||(b.ln?b.ln.pts:-1)-(a.ln?a.ln.pts:-1));
   if(!rows.length) return '<span class="none">None of your players has a game tonight.</span>';
-  const sub=r=>r.stat==='played'?`${r.ln.pts} pts`:r.stat==='live'?'Live':r.stat==='dnp'?'DNP':tipIn(r.n);
+  const sub=r=>r.stat==='played'?`${r.ln.pts} pts \u00b7 ${Math.round(r.ln.min)} min`:r.stat==='live'?'Live':r.stat==='dnp'?'DNP':tipIn(r.n);
   return rows.map(r=>{ const sel=LT.focus&&nameKey(canon(r.n))===LT.focus;
     return `<div class="c ${r.stat}${r.st||!hasStarters?' st':' bench'}${sel?' sel':''}${LT.focus&&!sel?' dim':''}" data-pick="${htmlEsc(r.n)}" role="button" tabindex="0" title="${htmlEsc(r.n+(r.st?' \u2014 starter':' \u2014 on the bench, left out of the court (click to see his stats)')+({played:' \u2014 has stats',live:' \u2014 game under way, no stats yet',dnp:' \u2014 did not play',pre:' \u2014 game not started'})[r.stat]+(sel?' \u2014 click to show everyone':' \u2014 click to show only his plays'))}">${(headshot(r.n,'ltc')||'<span class="hs"></span>').replace(/ data-player="[^"]*"/,'')}<b>${htmlEsc(shortNm(r.n))}</b>${sub(r)}${r.heat>=2?`<span class="lthot${r.heat>=3?' fire':''}" title="${r.heat} field goals in a row">\uD83D\uDD25${r.heat>=3?r.heat:''}</span>`:''}</div>`; }).join('');
 }
@@ -14303,7 +14305,7 @@ function bannersHtml(t){
   const ts=titlesOf(managerOf(t)); if(!ts.length) return poop;
   /* A button: it opens the trophy room. Only a club with a title has pennants, so
      nobody is reminded of what they have not won (2026-11-16: no trophies in Standings). */
-  const word=[...managerOf(t)].reverse().join('')==='namaD nahtaN'?'Chumps':'Champs';
+  const word='Champs';
   return `<button type="button" class="pennants" data-trophies="${htmlEsc(t)}" aria-label="${ts.length} championship${ts.length===1?'':'s'}: ${ts.map(x=>shortSeason(x.season)).join(', ')}. Open the trophy room">${
     ts.map(x=>`<span class="pennant" title="${htmlEsc(shortSeason(x.season))} champions \u00b7 ${htmlEsc(x.team)} (${htmlEsc(managerOf(t))})"><b>${htmlEsc(shortSeason(x.season))}</b><small>${word}</small></span>`).join('')}</button>`+poop;
 }
@@ -14322,7 +14324,7 @@ function openTrophies(t){
   d.innerHTML=`<button type="button" class="act" data-tclose aria-label="Close" style="float:right">\u2715</button>
     <h2 style="margin-top:0">${htmlEsc(gm)}</h2><p class="note">${ts.length} championship${ts.length===1?'':'s'}, hanging in the rafters.</p>
     <div class="rafters">${ts.map(x=>{ const r=(HIST[x.season]||[]).find(z=>z.rk===1&&z.gm===gm)||{};
-      return `<div class="rafter"><b>${htmlEsc(shortSeason(x.season))}</b><small>${[...gm].reverse().join('')==='namaD nahtaN'?'Chumpions':'Champions'}</small><span class="rteam">${htmlEsc(x.team)}</span><span class="rpts">${r.tot!=null?r.tot+' pts':''}</span></div>`; }).join('')}</div>`;
+      return `<div class="rafter"><b>${htmlEsc(shortSeason(x.season))}</b><small>Champions</small><span class="rteam">${htmlEsc(x.team)}</span><span class="rpts">${r.tot!=null?r.tot+' pts':''}</span></div>`; }).join('')}</div>`;
   d.hidden=false;
   d.querySelector('[data-tclose]').onclick=()=>{ d.hidden=true; };
 }
@@ -14384,7 +14386,7 @@ function drawKobe(){
   [F,L].forEach(src=>{ if(!src) return; Object.entries(src.players||{}).forEach(([id,p])=>{
     if(seen[id]||!p||!p.s) return; seen[id]=1;
     const g=Object.values(src.games||{}).find(x=>x.home===p.t||x.away===p.t);
-    if((+p.s.PTS||0)>=60&&g&&g.state==='in') msgs.push(`Kobe watch: ${p.n} has ${p.s.PTS}`);
+    if((+p.s.PTS||0)>=60&&g&&g.state==='in') msgs.push(`Kobe watch: ${p.n} has ${p.s.PTS}${+p.s.MP>0?` in ${Math.round(+p.s.MP)} min`:''}`);
     (featsOf(p.s)||[]).filter(f=>f.rare).forEach(f=>{
       msgs.push(`${f.lab==='Quad-dub'?'Quadruple-double':f.lab}: ${p.n}, ${lineOf(p.s)}`);
       featCall(id,f,p); });
@@ -14406,12 +14408,12 @@ function featCall(id,f,p){
 function openHeatCheck(){
   const L=liveOn(), F=fastOn(), rows=[], seen={};
   [F,L].forEach(src=>{ if(!src) return; Object.values(src.players||{}).forEach(p=>{ if(!p||seen[p.n]) return; seen[p.n]=1;
-    const h=heatOf(p.n); if(h) rows.push({n:p.n,h,pts:+p.s.PTS||0,club:liveClub(p.n)}); }); });
+    const h=heatOf(p.n); if(h) rows.push({n:p.n,h,pts:+p.s.PTS||0,s:p.s,club:liveClub(p.n)}); }); });
   rows.sort((a,b)=>(a.h==='fire'?0:1)-(b.h==='fire'?0:1)||b.pts-a.pts);
   let d=$('heatCard');
   if(!d){ d=document.createElement('div'); d.id='heatCard'; d.className='origin'; d.setAttribute('role','dialog'); d.setAttribute('aria-label','Heat check'); document.body.appendChild(d); }
   d.innerHTML=`<button type="button" class="act" data-hclose aria-label="Close" style="float:right">\u2715</button><h2 style="margin-top:0">Heat check</h2>
-    ${rows.length?`<ol class="ostory">${rows.map(r=>`<li><b class="${r.h==='fire'?'dn':''}">${r.h==='fire'?'On fire':'Heating up'}</b> ${htmlEsc(r.n)} <span class="t">${r.pts} pts${r.club?' \u00b7 '+htmlEsc(r.club):''}</span></li>`).join('')}</ol>`
+    ${rows.length?`<ol class="ostory">${rows.map(r=>`<li><b class="${r.h==='fire'?'dn':''}">${r.h==='fire'?'On fire':'Heating up'}</b> ${htmlEsc(r.n)} <span class="t">${r.pts} pts${minTxt(r.s)}${r.club?' \u00b7 '+htmlEsc(r.club):''}</span></li>`).join('')}</ol>`
       :'<p class="note">Nobody\u2019s heating up right now.</p>'}`;
   d.hidden=false; d.querySelector('[data-hclose]').onclick=()=>{ d.hidden=true; };
 }
