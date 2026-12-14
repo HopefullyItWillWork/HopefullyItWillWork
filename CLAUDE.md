@@ -759,8 +759,23 @@ roster must **name a drop**.
 
 ### Trade privacy and the Trade complete card (2026-10-17)
 
-- **An offer is private to its two clubs** (and the commissioner login / deputies,
-  who have to be able to veto). `drawOffers()` lists only offers the signed-in
+- **An offer is private to its two clubs** — **not the commissioner login, and a
+  deputy only in his own offers** (2026-12-14, league decision: no veto of a pending
+  offer and no "Execute as commissioner"; the commissioner login proposes no trade
+  either, and records a deal agreed elsewhere with the Move tool).
+- **The commissioner vetoes an ACCEPTED trade** (2026-12-14): Trades › Completed
+  trades (`#tradesDone`, `drawDoneTrades()`, commissioner and deputies only) lists
+  executed trades with **Veto and reverse** (`canVeto()`: `hasComm()`, and a deputy
+  never on a trade his own club is in). `applyTrade()` writes `tr.undo` (each
+  player's entry and each pick's protection as they were); `reverseTrade()` puts
+  them back, leaving in place (and naming) a man who has since left the receiving
+  club or a pick since used; `vetoTrade()` sets `vetoed` and logs `TRADE VETOED …`,
+  which is a public roster move (`isRosterMove`, `logPrivate`, `isMove()` in
+  `lib/format.mjs` all read `VETOED`). Roster limit and hard cap are warned, not
+  blocked. `offerSeen(tr)` is the rule for
+  the Trades tab, the badge, My Team's offer box and Home's Offers card. The log line
+  is just "Offer made", with no players named, because the log is exported and
+  fetchable. `drawOffers()` lists only offers the signed-in
   club is in, keeping each offer's index in `S.trades` for the buttons.
   `logPrivate(e)` / `logSeen(e)` do the same to the log: a `trade` entry that is not
   `TRADE EXECUTED` / `Commissioner moved` (offer, decline, withdrawal, veto) is read
