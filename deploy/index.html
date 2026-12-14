@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-14.6">
+<meta name="ll-build" content="2026-12-14.7">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -2222,7 +2222,7 @@ input,select,textarea{background:var(--field);border-color:var(--fieldln)}
     <div id="rDynBox" hidden></div>
     <div id="rDynBanner" hidden></div>
     <div class="lutools"><div class="toggle pvbar" role="group" aria-label="What the table shows"></div></div>
-    <p class="note" id="rBuzzNote" hidden>Who other fantasy managers are grabbing and letting go. <b>On ESPN teams</b> is the share of ESPN fantasy teams that have him; <b>Today</b> and <b>This week</b> are how much that share moved, in points. <b>Sleeper, last day</b> counts people who added or dropped him on Sleeper in the past 24 hours. <b>Trend</b> sums it up in a word.</p>
+    <p class="note" id="rBuzzNote" hidden>Who other fantasy managers are grabbing and letting go. <b>On ESPN teams</b> is the share of ESPN fantasy teams that have him; <b>Today</b> and <b>This week</b> are how much that share moved, in points. <b>Sleeper, last day</b> counts people who added or dropped him on Sleeper in the past 24 hours; Sleeper only publishes its 200 biggest movers each way, so everyone else (stars included) reads <i>Quiet</i>. <b>Trend</b> sums it up in a word.</p>
     <div class="scroller" id="rScroll" data-cap="1" data-pin2="1"><table id="raterTbl">
       <thead><tr>
         <th class="l" id="rRkHead">#</th><th class="l" data-k="n">Player</th><th class="l hide" data-k="t">Club</th>
@@ -11046,6 +11046,7 @@ function buzzLine(name){
     const ch=[o.d7?`${pts(o.d7)} ${o.span>=7?'this week':`in ${o.span} day${o.span===1?'':'s'}`}`:'',o.d1?`${pts(o.d1)} today`:''].filter(Boolean);
     parts.push(`On <b>${o.p.toFixed(0)}%</b> of ESPN fantasy teams${ch.length?` (${ch.join(', ')})`:''}`);
   }
+  if(!l&&NBAP.sl) parts.push('On Sleeper he was quiet in the last day, outside the 200 most added and dropped');
   if(l) parts.push(`On Sleeper in the last day, <b>${l.a}</b> ${l.a===1?'person':'people'} added him and <b>${l.d}</b> dropped him`);
   return `<div class="okbox injline"><b>Pickups:</b> ${buzzChip(t)}. ${parts.join('. ')}.</div>`;
 }
@@ -12514,7 +12515,7 @@ function drawRater(){
       if(PVIEW==='buzz'){
         const o=ownOf(p.n), l=slOf(p.n), D='&#8212;';
         const ch=v=>`<td class="zraw"${v>0?' style="color:var(--space)"':v<0?' style="color:var(--tax)"':''}>${sgn1(v)}</td>`;
-        const sl=l?`<td class="zraw" style="white-space:nowrap"><span style="color:var(--space)">+${l.a} added</span> \u00b7 <span style="color:var(--tax)">${l.d} dropped</span></td>`:`<td class="zraw">${D}</td>`;
+        const sl=l?`<td class="zraw" style="white-space:nowrap"><span style="color:var(--space)">+${l.a} added</span> \u00b7 <span style="color:var(--tax)">${l.d} dropped</span></td>`:NBAP.sl?`<td class="zraw" style="color:var(--dim);white-space:nowrap" title="Sleeper publishes only its 200 most added and 200 most dropped players of the last 24 hours. He is on neither list, which is usual for a star everyone already has.">Quiet (outside top 200)</td>`:`<td class="zraw">${D}</td>`;
         return head+`<td class="l">${buzzChip(buzzTrend(p.n))}</td><td class="zraw">${o?o.p.toFixed(0)+'%':D}</td>${ch(o?o.d1:null)}${ch(o?o.d7:null)}${sl}${actCell(p.n)}</tr>`;
       }
       if(PVIEW==='contract'){
