@@ -16,6 +16,7 @@
    feed uses, so a player's club and tonight's schedule always agree. */
 
 import { injNight, noteInjuries } from "./injlog.mjs";
+import { ownFrom, noteOwn, ownTrend, sleeperFrom, sleeperName } from "./trend.mjs";
 
 export const TEAMS = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams";
 
@@ -176,15 +177,29 @@ export async function fetchPlayers() {
   const players = Object.assign({}, ...rosters);
   /* Positions are a bonus: a fantasy API failure keeps the clubs and leaves
      `el` off, and freshPlayers() keeps the last good positions. */
-  let elig = null;
+  let elig = null, own = {};
   try {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
     try {
       const r = await fetch(FANTASY(fantasyYear()), { signal: ctl.signal,
         headers: { ...HEAD, "x-fantasy-filter": JSON.stringify({ players: { limit: 5000 } }) } });
-      if (r.ok) elig = eligFrom(await r.json());
+      if (r.ok) { const list = await r.json(); elig = eligFrom(list); own = ownFrom(list); }
     } finally { clearTimeout(timer); }
   } catch { elig = null; }
+  /* % rostered across ESPN leagues (lib/trend.mjs). If the list above does not
+     carry it, ESPN's player-info view does. A bonus either way. */
+  if (Object.keys(own).length < 50) {
+    try {
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+      try {
+        const r = await fetch(FANTASY(fantasyYear()).replace("players_wl", "kona_player_info"), { signal: ctl.signal,
+          headers: { ...HEAD, "x-fantasy-filter": JSON.stringify({ players: { limit: 1500,
+            sortPercOwned: { sortPriority: 1, sortAsc: false } } }) } });
+        if (r.ok) own = ownFrom(await r.json());
+      } finally { clearTimeout(timer); }
+    } catch { own = {}; }
+  }
+  for (const [id, o] of Object.entries(own)) { if (players[id]) players[id].own = o; }
   if (elig && Object.keys(elig).length > 200) {
     for (const [id, p] of Object.entries(players)) { if (elig[id]) p.el = elig[id]; }
   } else {
@@ -212,7 +227,8 @@ export async function fetchPlayers() {
      with return dates was read), so an older cached copy is refreshed straight
      away rather than waiting out its six hours. */
   const injuries = Object.values(players).filter((p) => p.inj).length;
-  const out = { at: Date.now(), teams: teams.length, players, positions: !!elig, injv: 2, injuries, report };
+  const owned = Object.values(players).filter((p) => p.own).length;
+  const out = { at: Date.now(), teams: teams.length, players, positions: !!elig, injv: 2, injuries, report, ownv: 1, owned };
   if (left) { out.left = left; out.leftv = 1; out.leftAt = Date.now(); }
   return out;
 }
@@ -221,8 +237,9 @@ export async function fetchPlayers() {
 export async function freshPlayers(s, maxAge) {
   let have = null;
   try { const raw = await s.get("nbaplayers"); have = raw ? JSON.parse(raw) : null; } catch { have = null; }
-  if (have && have.injv >= 2 && have.leftv && Date.now() - (have.at || 0) < maxAge) return { ...have, cached: true };
+  if (have && have.injv >= 2 && have.leftv && have.ownv && Date.now() - (have.at || 0) < maxAge) return { ...have, cached: true };
   try {
+    const slP = fetchSleeper(s).catch(() => null);   // in parallel with the rosters
     const got = await fetchPlayers();
     if (!got.left && have && have.left) { got.left = have.left; got.leftv = have.leftv; got.leftAt = have.leftAt; }
     /* ESPN's fantasy list failed this time: carry the last positions over. */
@@ -232,6 +249,21 @@ export async function freshPlayers(s, maxAge) {
         if (old && old.el) p.el = old.el;
       }
     }
+    /* Pickup trends (lib/trend.mjs): ESPN's % rostered, one snapshot a night,
+       our own 1- and 7-night change from those; and Sleeper's adds and drops
+       over 24 hours. Both are bonuses and never fail the refresh. */
+    try {
+      const night = injNight(process.env.LEAGUE_TZ || "America/New_York");
+      const cur = {};
+      for (const [id, p] of Object.entries(got.players)) if (p.own) cur[id] = p.own;
+      const raw = await s.get("ownlog");
+      const log = noteOwn(raw ? JSON.parse(raw) : null, night, cur);
+      if (Object.keys(cur).length) await s.set("ownlog", JSON.stringify(log));
+      const tr = ownTrend(log, night);
+      for (const [id, t] of Object.entries(tr)) if (got.players[id] && got.players[id].own) Object.assign(got.players[id].own, t);
+    } catch { /* trends are a bonus */ }
+    const sl = await slP;
+    if (sl) got.sl = sl; else if (have && have.sl) got.sl = have.sl;
     await s.set("nbaplayers", JSON.stringify(got));
     /* The injury log (lib/injlog.mjs): never lets a failure reach the caller. */
     try {
@@ -244,4 +276,28 @@ export async function freshPlayers(s, maxAge) {
     if (have) return { ...have, cached: true, stale: true, error: String((e && e.message) || e) };
     throw e;
   }
+}
+
+/* Sleeper's public API (no key): adds and drops in the last 24 hours. Names
+   come from its player dump, which Sleeper asks to be fetched at most daily, so
+   it is cached in the `sleepernames` blob. Null on any failure. */
+const SLEEPER = "https://api.sleeper.app/v1/players/nba";
+export async function fetchSleeper(s) {
+  let names = null;
+  try { const raw = await s.get("sleepernames"); const j = raw ? JSON.parse(raw) : null;
+    if (j && Date.now() - (j.at || 0) < 864e5) names = j.n; } catch { names = null; }
+  if (!names) {
+    const dump = await getJSON(SLEEPER, 10000);
+    names = {};
+    for (const [id, p] of Object.entries(dump || {})) {
+      if (p && (p.active === false || (p.status && /inactive/i.test(p.status)))) continue;
+      const n = sleeperName(p); if (n) names[id] = n;
+    }
+    if (Object.keys(names).length < 100) return null;
+    try { await s.set("sleepernames", JSON.stringify({ at: Date.now(), n: names })); } catch { /* cache only */ }
+  }
+  const [add, drop] = await Promise.all(["add", "drop"].map((k) =>
+    getJSON(`${SLEEPER}/trending/${k}?lookback_hours=24&limit=200`, 6000)));
+  const by = sleeperFrom(add, drop, names, nameKey);
+  return Object.keys(by).length ? { at: Date.now(), hours: 24, by } : null;
 }

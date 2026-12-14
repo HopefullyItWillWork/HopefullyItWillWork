@@ -3068,6 +3068,29 @@ Holland II and Mouhamadou Gueye → Mouhamed Gueye. Every rated player was check
 against ESPN on 2026-10-08; the ~100 others without a match are unsigned.
 Tests: `tests/nba.test.js`.
 
+## Pickups elsewhere (2026-12-14)
+
+Who is being added and dropped in other fantasy games. `lib/trend.mjs` (pure,
+`tests/trend.test.js`). No site publishes raw add/drop counts except Sleeper, so:
+
+- **ESPN**: `% rostered` (`ownership.percentOwned`) and ESPN's own change figure,
+  read from the same fantasy list as the positions in `fetchPlayers()` (falling
+  back to the `kona_player_info` view if that list does not carry it). One snapshot
+  per league night goes in the `ownlog` blob (35 nights); `ownTrend()` gives our own
+  1- and 7-night change (`d1`, `d7`, over `span` nights until a week is kept).
+  Carried on `nbaplayers` as `players[id].own = {p, c, d1, d7, span}` (`ownv` 1).
+- **Sleeper** (public, no key): adds and drops in the last 24 hours
+  (`fetchSleeper()`, `nbaplayers.sl = {at, hours, by: {nameKey: {a, d}}}`); names
+  from its player dump, cached a day in `sleepernames`. Run in parallel with the
+  rosters. If Sleeper does not answer for the NBA, the columns read dashes.
+- **Yahoo** is not read: its API needs an OAuth app, and its pages may not be
+  scraped. The figures are not averaged across sites: ESPN's is a percentage,
+  Sleeper's a head count.
+- Page: Players' **Pickups** view (`PVIEW` `buzz`, `RATERHEAD_BUZZ`; sortable, opens
+  on 7 days), a "Pickups" line on the player card (`buzzLine()`), and a **Pickup
+  trends** row in Commissioner › Stats and scoring. `ownOf()`/`slOf()` use the same
+  name route as `espnPosOf()`. Information only.
+
 ## Injuries come from ESPN
 
 ESPN's team rosters carry each athlete's `injuries`; `injuryFrom()` in
