@@ -123,7 +123,9 @@ export default async (req) => {
       /* Games he missed come back too, as {dnp:true} (2026-11-18): lastGames(). */
       const team = String(url.searchParams.get("team") || "").replace(/[^A-Za-z]/g, "").slice(0, 5);
       const injlog = (await read(s, "injlog")).data;
-      return json({ ok: true, games: lastGames(nights, keys, team, 5, injlog) });
+      /* `n` up to 120: the player card's season chart asks for every game. */
+      const n = Math.max(1, Math.min(120, parseInt(url.searchParams.get("n"), 10) || 5));
+      return json({ ok: true, games: lastGames(nights, keys, team, n, injlog) });
     }
     /* Tonight, live (lib/live.mjs): provisional, kept apart from the season. */
     if (url.searchParams.get("live")) {
