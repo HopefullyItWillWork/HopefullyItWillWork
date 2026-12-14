@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-14.2">
+<meta name="ll-build" content="2026-12-14.3">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -8416,7 +8416,7 @@ function openPlayerCard(name){
   const wb=isFreeAgent(name)||isWatched(name)?watchBtn(name):'';
   const sc=signCell(name);
   box.innerHTML=headshot(name,'lg')+(wb||sc?`<div class="watchrow">${wb}${wb?`<span>${isWatched(name)?'On your watch list':'Watch this free agent'}</span>`:''}${sc?`<span class="cardsign">${sc}</span>`:''}</div>`:'')
-    +injLine(name)+`<div data-missline="${htmlEsc(name)}"></div>`+playerCard(name);
+    +injLine(name)+buzzLine(name)+`<div data-missline="${htmlEsc(name)}"></div>`+playerCard(name);
   wirePlayerCard(box);
   openModal('dlgPlayer');
 }
@@ -10893,15 +10893,16 @@ async function loadNbaPlayers(force){
   try{
     const r=await fetch('/api/players',{cache:'no-store'});
     if(!r.ok) throw new Error('http '+r.status);
-    const j=await r.json(), byKey={}, pos={}, ids={}, inj={};
+    const j=await r.json(), byKey={}, pos={}, ids={}, inj={}, own={};
     Object.entries((j&&j.players)||{}).forEach(([id,p])=>{
       if(p&&p.n) ids[nameKey(p.n)]=id;
+      if(p&&p.n&&p.own) own[nameKey(p.n)]=p.own;
       if(p&&p.n&&p.inj) inj[nameKey(p.n)]=p.inj;
       if(p&&p.n&&p.t) byKey[nameKey(p.n)]=p.t;
       if(p&&p.n&&p.el) pos[nameKey(p.n)]=p.el;
     });
     NBAP={day,byKey,pos,ids,inj,injv:!!(j&&j.injv),injn:Object.keys(inj).length,n:Object.keys(byKey).length,at:j&&j.at,
-      left:(j&&j.left)||null,
+      left:(j&&j.left)||null, own, ownn:Object.keys(own).length, ownv:!!(j&&j.ownv), sl:(j&&j.sl)||null,
       names:Object.values((j&&j.players)||{}).map(p=>p.n).filter(Boolean).sort()};
   }catch(e){ /* keep whatever we had; NBATM still answers */ }
   return NBAP;
@@ -10916,6 +10917,27 @@ function espnTeamOf(name){
   const c=canon(name), mine=(S.cfg&&S.cfg.espn)||{};
   const e=mine[name]||mine[c]||ESPNNAME[name]||ESPNNAME[c];
   return (e&&NBAP.byKey[nameKey(e)])||NBAP.byKey[nameKey(name)]||NBAP.byKey[nameKey(c)]||null;
+}
+/* Pickups elsewhere (2026-12-14, lib/trend.mjs): ESPN's % rostered across its
+   leagues with our own 1- and 7-night change (`d1`, `d7`, over `span` nights)
+   and ESPN's own change figure (`c`); Sleeper's adds and drops in 24 hours.
+   Information only, like the injury report. Same name route as espnPosOf(). */
+function espnKeyHit(name,M){
+  if(!M) return null;
+  const c=canon(name), mine=(S.cfg&&S.cfg.espn)||{};
+  const e=mine[name]||mine[c]||ESPNNAME[name]||ESPNNAME[c];
+  return (e&&M[nameKey(e)])||M[nameKey(name)]||M[nameKey(c)]||null;
+}
+const ownOf=name=>espnKeyHit(name,NBAP.own);
+const slOf=name=>espnKeyHit(name,NBAP.sl&&NBAP.sl.by);
+const sgn1=v=>v==null?'&#8212;':(v>0?'+':v<0?'\u2212':'')+Math.abs(v).toFixed(1);
+function buzzLine(name){
+  const o=ownOf(name), l=slOf(name);
+  if(!o&&!l) return '';
+  const parts=[];
+  if(o) parts.push(`Rostered in <b>${o.p.toFixed(1)}%</b> of ESPN leagues${o.d7!=null?` \u00b7 ${sgn1(o.d7)} over ${o.span>=7?'7 days':o.span+' day'+(o.span===1?'':'s')}`:''}${o.d1!=null?` \u00b7 ${sgn1(o.d1)} since yesterday`:''}`);
+  if(l) parts.push(`Sleeper, last 24 hours: <b>${l.a}</b> added, <b>${l.d}</b> dropped`);
+  return `<div class="okbox injline"><b>Pickups:</b> ${parts.join('. ')}.</div>`;
 }
 /* ESPN fantasy eligibility ("G, F"), through the same name resolution. */
 function espnPosOf(name){
@@ -12225,7 +12247,7 @@ function unratedWhy(p,R){
 }
 /* What the Players table shows: ratings (z-scores over the raw line), the raw
    stats alone, or one night's box scores. Per browser. */
-const PVIEWS=['stats','trend','rate','news','contract','night'];   // Stats, Trending, Ratings, News, then one night's box scores (2026-11-25)
+const PVIEWS=['stats','trend','rate','buzz','news','contract','night'];   // Stats, Trending, Ratings, News, then one night's box scores (2026-11-25)
 var PVIEW=(()=>{ try{ const v=localStorage.getItem('ll_pview'); return PVIEWS.includes(v)?v:'rate'; }catch(e){ return 'rate'; } })();
 function setPView(v){
   PVIEW=PVIEWS.includes(v)?v:'rate';
@@ -12234,7 +12256,7 @@ function setPView(v){
 }
 function drawPView(){
   const bars=document.querySelectorAll('.pvbar'); if(!bars.length) return;
-  const html=[['stats','Stats'],['trend','Trending'],['rate','Ratings'],['news','News'],['contract','Contract'],['night','Last night']]
+  const html=[['stats','Stats'],['trend','Trending'],['rate','Ratings'],['buzz','Pickups'],['news','News'],['contract','Contract'],['night','Last night']]
     .map(([v,l])=>`<button type="button" data-pv="${v}" aria-pressed="${PVIEW===v}">${l}</button>`).join('');
   bars.forEach(bar=>{ if(bar.innerHTML!==html) bar.innerHTML=html; });   // one above each table, like My Team's
   if($('v-rater')) $('v-rater').hidden=PVIEW==='night';
@@ -12278,6 +12300,13 @@ const RATERHEAD_TREND='<th class="l" id="rRkHead">#</th><th class="l" data-k="n"
   +'<th data-k="tr7" title="Player rating, last 7 days">PR7</th><th data-k="tr15" title="Player rating, last 15 days">PR15</th><th data-k="tr30" title="Player rating, last 30 days">PR30</th>'
   +'<th data-k="trs" title="Player rating, this season">Season</th><th data-k="trk" title="Season rank">Rank</th>';
 const RATERHEAD_NEWS='<th class="l" id="rRkHead">#</th><th class="l" data-k="n">Player</th><th class="l hide" data-k="t">Club</th><th class="hide2" data-k="g">G</th><th class="l">Injury news</th>';
+const RATERHEAD_BUZZ='<th class="l" id="rRkHead">#</th><th class="l" data-k="n">Player</th><th class="l hide" data-k="t">Club</th><th class="hide2" data-k="g">G</th>'
+  +'<th data-k="own" title="Share of ESPN fantasy leagues that roster him">ESPN rost%</th>'
+  +'<th data-k="od1" title="Change in ESPN rostered % since yesterday\u2019s snapshot">1 day</th>'
+  +'<th data-k="od7" title="Change in ESPN rostered % over the last 7 days (fewer until a week of snapshots is kept)">7 days</th>'
+  +'<th data-k="oc" title="ESPN\u2019s own change figure">ESPN chg</th>'
+  +'<th data-k="sla" title="Sleeper adds, last 24 hours">Sl adds</th><th data-k="sld" title="Sleeper drops, last 24 hours">Sl drops</th>'
+  +'<th data-k="sln" title="Sleeper adds minus drops, last 24 hours">Sl net</th>';
 const RATERHEAD_CONTRACT='<th class="l" id="rRkHead">#</th><th class="l" data-k="n">Player</th><th class="l hide" data-k="t">Club</th><th class="hide2" data-k="g">G</th>'
   +'<th class="l" data-k="cstat">Status</th><th data-k="cs0" id="rC0"></th><th data-k="cs1" id="rC1"></th><th data-k="cs2" id="rC2"></th><th data-k="cs3" id="rC3"></th>'
   +'<th data-k="cyrs">Yrs</th><th class="l">Option</th><th class="l">Rights</th><th data-k="cacq">Acq</th>';
@@ -12309,7 +12338,7 @@ function drawRater(){
   /* Trending and News have their own columns: swap the head row when the view changes. */
   { const hr=$('raterTbl').querySelector('thead tr');
     if(hr&&RATERHEAD0==null) RATERHEAD0=hr.innerHTML;
-    if(hr&&hr.dataset.v!==PVIEW){ hr.innerHTML=PVIEW==='trend'?RATERHEAD_TREND:PVIEW==='news'?RATERHEAD_NEWS:PVIEW==='contract'?RATERHEAD_CONTRACT:RATERHEAD0; hr.dataset.v=PVIEW; }
+    if(hr&&hr.dataset.v!==PVIEW){ hr.innerHTML=PVIEW==='trend'?RATERHEAD_TREND:PVIEW==='buzz'?RATERHEAD_BUZZ:PVIEW==='news'?RATERHEAD_NEWS:PVIEW==='contract'?RATERHEAD_CONTRACT:RATERHEAD0; hr.dataset.v=PVIEW; }
     if(hr&&PVIEW==='contract') [0,1,2,3].forEach(k=>{ const h=hr.querySelector('#rC'+k); if(h) h.textContent=seasonAt(curSeason(),k); }); }
   if(PVIEW==='trend') ['d7','d15','d30','szn'].forEach(w=>{ if(!LIVE[w]&&!ROSTRIED['tr'+w]){ ROSTRIED['tr'+w]=1; loadLive(w).then(()=>drawRater()); } });
   const basis=raterBasis();
@@ -12337,12 +12366,16 @@ function drawRater(){
   /* A sort column the current view has no header for falls back, without disturbing the saved one. */
   if(PVIEW==='trend'&&!(S0.col in TRC||S0.col==='trk'||['n','t','g'].includes(S0.col))) S0={col:'trs',desc:true};
   if(PVIEW==='news'&&!['n','t','g'].includes(S0.col)) S0={col:'tot',desc:true};
+  const BZC=['own','od1','od7','oc','sla','sld','sln'];
+  if(PVIEW==='buzz'&&!(BZC.includes(S0.col)||['n','t','g'].includes(S0.col))) S0={col:'od7',desc:true};
+  const bzv=(p,c)=>{ if(c[0]==='o'){ const o=ownOf(p.n); return !o?null:c==='own'?o.p:c==='od1'?o.d1:c==='od7'?o.d7:o.c; }
+    const l=slOf(p.n); return !l?null:c==='sla'?l.a:c==='sld'?l.d:l.a-l.d; };
   const CTC=['cstat','cs0','cs1','cs2','cs3','cyrs','cacq'];
   if(PVIEW==='contract'&&!(CTC.includes(S0.col)||['n','t','g'].includes(S0.col))) S0={col:'cs0',desc:true};
   const ctv=(p,c)=>{ const o=contractOf(p.n); if(c==='cstat') return o.status;
     if(!o.p||!o.signed) return null;
     return c==='cyrs'?yrsLeft(o.p):c==='cacq'?(o.p.acq??null):salOff(o.p,+c[2])||null; };
-  const val=(p,c)=>c==='n'?p.n:c==='t'?ownerOf(p.n):c==='g'?p.g:c==='miss'?mval(p.n):c==='tot'?p.tot:(c in TRC||c==='trk')?trv(p,c):CTC.includes(c)?ctv(p,c):(p.z?p.z[c]:null);
+  const val=(p,c)=>c==='n'?p.n:c==='t'?ownerOf(p.n):c==='g'?p.g:c==='miss'?mval(p.n):c==='tot'?p.tot:BZC.includes(c)?bzv(p,c):(c in TRC||c==='trk')?trv(p,c):CTC.includes(c)?ctv(p,c):(p.z?p.z[c]:null);
   rows.sort((a,b)=>cmp(val(a,S0.col),val(b,S0.col),S0.desc));
   const H2=$('raterH2');
   if(H2) H2.textContent='Players \u2014 '+projSrcLabel();
@@ -12358,7 +12391,7 @@ function drawRater(){
   /* The signed-in GM's own players are shaded, like his club's row in the
      standings. The commissioner login has no club, so nothing is. */
   const myT=me&&!isComm()?me:null;
-  if(PVIEW==='trend'||PVIEW==='news'||PVIEW==='contract'){
+  if(PVIEW==='trend'||PVIEW==='news'||PVIEW==='contract'||PVIEW==='buzz'){
     const trend=PVIEW==='trend', f=v=>v==null?'&#8212;':v.toFixed(2);
     $('raterBody').innerHTML=rows.map(p=>{
       const oc=raterClub(p.n), tr=myT&&heldBy(p.n)===myT?'<tr class="mine">':'<tr>';
@@ -12367,6 +12400,12 @@ function drawRater(){
         const sz=trendOf(p.n,'szn');
         return head+['d7','d15','d30','szn'].map(w=>{ const t=trendOf(p.n,w); return `<td class="zraw">${f(t?t.tot:null)}</td>`; }).join('')
           +`<td class="zraw">${sz&&sz.rk?sz.rk:'&#8212;'}</td>${actCell(p.n)}</tr>`;
+      }
+      if(PVIEW==='buzz'){
+        const o=ownOf(p.n), l=slOf(p.n), D='&#8212;';
+        const ch=v=>`<td class="zraw"${v>0?' style="color:var(--space)"':v<0?' style="color:var(--tax)"':''}>${sgn1(v)}</td>`;
+        return head+`<td class="zraw">${o?o.p.toFixed(1)+'%':D}</td>${ch(o?o.d1:null)}${ch(o?o.d7:null)}${ch(o?o.c:null)}`
+          +`<td class="zraw">${l?l.a:D}</td><td class="zraw">${l?l.d:D}</td>${ch(l?l.a-l.d:null).replace(/\.0</,'<')}${actCell(p.n)}</tr>`;
       }
       if(PVIEW==='contract'){
         const o=contractOf(p.n), q=o.p, D='&#8212;', wv=!o.signed&&onWire(p.n);
@@ -14766,6 +14805,8 @@ async function drawHealth(force){
       ${row('Scoring',!stale(cr&&cr.at)&&!(cr&&cr.errors&&cr.errors.length),cr?ago(cr.at):'not run yet',
         `${Object.keys(sc.days||{}).length} nights scored`)}
       ${row('NBA rosters',!!NBAP.n,NBAP.at?ago(new Date(NBAP.at).toISOString()):'not loaded',`${NBAP.n} players`)}
+      ${row('Pickup trends',!!NBAP.ownn,NBAP.ownn?`${NBAP.ownn} rostered % from ESPN`:NBAP.ownv?'ESPN sent none':'not fetched yet',
+        NBAP.sl?`Sleeper: ${Object.keys(NBAP.sl.by||{}).length} players added or dropped`:'Sleeper: no answer')}
       ${row('Injury report',!!NBAP.injv,NBAP.injv?`${NBAP.injn||0} listed`:'not fetched yet',
         NBAP.injv?'from ESPN\u2019s rosters, with them':'arrives with the next roster refresh')}
       ${(()=>{ const lv=HEALTH.lv||{}, ru=lv.run, dr=lv.drift;
