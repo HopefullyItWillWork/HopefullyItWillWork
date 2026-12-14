@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-14.3">
+<meta name="ll-build" content="2026-12-14.4">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -8416,7 +8416,8 @@ function openPlayerCard(name){
   const wb=isFreeAgent(name)||isWatched(name)?watchBtn(name):'';
   const sc=signCell(name);
   box.innerHTML=headshot(name,'lg')+(wb||sc?`<div class="watchrow">${wb}${wb?`<span>${isWatched(name)?'On your watch list':'Watch this free agent'}</span>`:''}${sc?`<span class="cardsign">${sc}</span>`:''}</div>`:'')
-    +injLine(name)+buzzLine(name)+`<div data-missline="${htmlEsc(name)}"></div>`+playerCard(name);
+    +injLine(name)+buzzLine(name)+`<div data-missline="${htmlEsc(name)}"></div>`+playerCard(name)
+    +`<div class="gchart" data-gchart="${htmlEsc(name)}" style="margin-top:16px"></div>`;
   wirePlayerCard(box);
   openModal('dlgPlayer');
 }
@@ -8527,18 +8528,18 @@ function glogKeys(name){
   const e=mine[name]||mine[c]||ESPNNAME[name]||ESPNNAME[c];
   return [...new Set([e,name,c].filter(Boolean).map(nameKey))];
 }
-async function glogLoad(name){
-  const keys=glogKeys(name), id=keys.join(',');
-  const hit=GLOG[id];
+async function glogLoad(name,n){
+  const keys=glogKeys(name), id=keys.join(','), ck=id+(n?'|'+n:'');
+  const hit=GLOG[ck];
   if(hit&&Date.now()-hit.at<5*60*1000) return hit.games;
   if(!await probeAPI()) return null;
   try{
     /* His NBA club, so a game he missed comes back as an empty row (2026-11-18). */
     const tm=(typeof nbaTeamOf==='function'&&nbaTeamOf(name))||'';
-    const r=await fetch('/api/score?log='+encodeURIComponent(id)+(tm?'&team='+encodeURIComponent(tm):''),{cache:'no-store'});
+    const r=await fetch('/api/score?log='+encodeURIComponent(id)+(tm?'&team='+encodeURIComponent(tm):'')+(n?'&n='+n:''),{cache:'no-store'});
     if(!r.ok) return null;
-    const j=await r.json(); GLOG[id]={at:Date.now(),games:j.games||[]};
-    return GLOG[id].games;
+    const j=await r.json(); GLOG[ck]={at:Date.now(),games:j.games||[]};
+    return GLOG[ck].games;
   }catch(e){ return null; }
 }
 function glogHtml(games){
@@ -8560,8 +8561,71 @@ function glogFill(root){
     glogLoad(n).then(g=>{ if(el.isConnected) el.innerHTML=glogHtml(g); });
   });
 }
+/* The season chart at the bottom of the player card (2026-12-14): the chosen
+   stat's season average after every game he played, so the line is where his
+   average stood that night; each game's own number is a faint dot. A shooting
+   rate is cumulative makes over cumulative attempts, never an average of nights.
+   Missed games are left out. From the same box scores as Last 5 games. */
+const GCSTATS=[['PTS','Points'],['TRB','Rebounds'],['AST','Assists'],['P3','3-pointers'],['STL','Steals'],['BLK','Blocks'],
+  ['TOV','Turnovers'],['FGP','FG%'],['FTP','FT%'],['MP','Minutes']];
+let GCSTAT=(()=>{ try{ const v=localStorage.getItem('ll_gchart'); return GCSTATS.some(x=>x[0]===v)?v:'PTS'; }catch(e){ return 'PTS'; } })();
+function seasonAvgSeries(games,stat){
+  const g=(games||[]).filter(x=>x&&!x.dnp&&x.s).slice().sort((a,b)=>a.day.localeCompare(b.day));
+  const pct=stat==='FGP'||stat==='FTP', m=stat==='FGP'?'FG':'FT', a=m+'A';
+  let sum=0, mk=0, at=0, n=0;
+  const out=[];
+  g.forEach(x=>{
+    const s=x.s;
+    if(pct){
+      const gm=+s[m]||0, ga=+s[a]||0; mk+=gm; at+=ga;
+      out.push({day:x.day, v:ga?gm/ga*100:null, avg:at?mk/at*100:null});
+    } else {
+      const v=+s[stat]||0; sum+=v; n++;
+      out.push({day:x.day, v, avg:sum/n});
+    }
+  });
+  return out;
+}
+function gchartHtml(name,games){
+  if(games==null) return '';
+  const opts=GCSTATS.map(([k,l])=>`<option value="${k}"${k===GCSTAT?' selected':''}>${l}</option>`).join('');
+  const head=`<h5 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">SEASON AVERAGE, GAME BY GAME <select data-gcstat="${htmlEsc(name)}" style="width:auto">${opts}</select></h5>`;
+  const pts=seasonAvgSeries(games,GCSTAT), pct=GCSTAT==='FGP'||GCSTAT==='FTP';
+  const pl=pts.filter(p=>p.avg!=null);
+  if(pl.length<2) return head+'<div class="none">Not enough games on file yet this season.</div>';
+  const W=600,H=230,L=40,R=14,T=12,B=26;
+  const vals=pts.flatMap(p=>[p.v,p.avg]).filter(v=>v!=null);
+  let lo=Math.min(...vals), hi=Math.max(...vals);
+  if(hi-lo<1){ hi+=0.5; lo-=0.5; }
+  const pad=(hi-lo)*0.08; hi+=pad; lo=Math.max(0,lo-pad);
+  const X=i=>L+(W-L-R)*(pts.length===1?0.5:i/(pts.length-1)), Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+  const f=v=>pct?v.toFixed(1)+'%':v.toFixed(1);
+  const grid=[0,1,2,3,4].map(k=>{ const v=lo+(hi-lo)*k/4, y=Y(v).toFixed(1);
+    return `<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="1"/><text x="${L-6}" y="${(+y+4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--dim)">${pct?v.toFixed(0)+'%':v.toFixed(v<10?1:0)}</text>`; }).join('');
+  const lbl=d=>{ const [,m,dd]=d.split('-'); return `${+m}/${+dd}`; };
+  const ticks=[...new Set([0,Math.floor((pts.length-1)/2),pts.length-1])].map(i=>
+    `<text x="${X(i).toFixed(1)}" y="${H-8}" text-anchor="${i===0?'start':i===pts.length-1?'end':'middle'}" font-size="11" fill="var(--dim)">${lbl(pts[i].day)}</text>`).join('');
+  const dots=pts.map((p,i)=>p.v==null?'':`<circle cx="${X(i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="2.5" fill="var(--dim)" opacity=".45"><title>${lbl(p.day)}: ${f(p.v)} that game</title></circle>`).join('');
+  const line=pts.map((p,i)=>p.avg==null?null:`${X(i).toFixed(1)},${Y(p.avg).toFixed(1)}`).filter(Boolean).join(' ');
+  const hits=pts.map((p,i)=>p.avg==null?'':`<circle cx="${X(i).toFixed(1)}" cy="${Y(p.avg).toFixed(1)}" r="6" fill="transparent"><title>${lbl(p.day)}: average ${f(p.avg)} after ${i+1} game${i?'s':''}</title></circle>`).join('');
+  const last=pl[pl.length-1], first=pl[0], d=last.avg-first.avg;
+  const lab=GCSTATS.find(x=>x[0]===GCSTAT)[1];
+  return head+`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${htmlEsc(lab)} season average by game" style="display:block;max-width:100%">${grid}${ticks}${dots}
+    <polyline points="${line}" fill="none" stroke="var(--amber)" stroke-width="2.5" stroke-linejoin="round"/>${hits}</svg>
+    <div class="none" style="margin-top:4px">${htmlEsc(lab)}: <b>${f(last.avg)}</b> ${pct?'on the season':'a game'} over ${pts.length} game${pts.length===1?'':'s'}`
+    +` \u00b7 ${d>=0?'+':'\u2212'}${Math.abs(d).toFixed(1)}${pct?' pts':''} since his first game. Line: season average; dots: each game.</div>`;
+}
+function gchartFill(root){
+  root.querySelectorAll('[data-gchart]').forEach(el=>{
+    const n=el.dataset.gchart;
+    const draw=g=>{ if(!el.isConnected) return; el.innerHTML=gchartHtml(n,g);
+      const sel=el.querySelector('[data-gcstat]');
+      if(sel) sel.onchange=()=>{ GCSTAT=sel.value; try{ localStorage.setItem('ll_gchart',GCSTAT); }catch(e){} draw(g); }; };
+    glogLoad(n,120).then(draw);
+  });
+}
 function wirePlayerCard(root){
-  glogFill(root); missLineFill(root); rookieFill(root);
+  glogFill(root); gchartFill(root); missLineFill(root); rookieFill(root);
   root.querySelectorAll('[data-editproj]').forEach(b=>b.onclick=()=>openProj(b.dataset.editproj));
   root.querySelectorAll('[data-clrproj]').forEach(b=>b.onclick=async()=>{
     delete PROJ[b.dataset.clrproj]; await saveProj(); render();});

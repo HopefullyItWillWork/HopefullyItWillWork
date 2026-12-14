@@ -591,6 +591,15 @@ club's when anyone on it carries that club). His club is the one on his newest l
 else the `team` the page sends (`nbaTeamOf()`), so a man out all season still shows
 his club's games. The card draws a DNP row of dashes.
 
+### The player card's season chart (2026-12-14)
+
+At the bottom of the player card (`data-gchart`, `gchartFill()`, `gchartHtml()`): a
+stat picked from a select (`GCSTAT`, `ll_gchart`) as his **season average after
+each game played** (`seasonAvgSeries()`, pure), each game's own number a faint dot.
+FG% and FT% are cumulative makes over attempts, not an average of nights. DNPs are
+left out. Data is `GET /api/score?log=…&n=120` (`n` added, capped at 120; default
+still 5), cached per player in `GLOG` like Last 5 games.
+
 ### Games missed and the injury log (2026-11-18)
 
 - **Counted from the box scores**: `windowsFrom(plog, injlog)` in `lib/pstats.mjs`
