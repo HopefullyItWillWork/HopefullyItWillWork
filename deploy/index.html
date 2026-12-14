@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-14.7">
+<meta name="ll-build" content="2026-12-14.8">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -8569,33 +8569,28 @@ function glogFill(root){
    Missed games are left out. From the same box scores as Last 5 games. */
 const GCSTATS=[['PTS','Points'],['TRB','Rebounds'],['AST','Assists'],['P3','3-pointers'],['STL','Steals'],['BLK','Blocks'],
   ['TOV','Turnovers'],['FGP','FG%'],['FTP','FT%'],['MP','Minutes']];
-/* Trendline (2026-12-14): a least-squares straight line through the game-by-game
-   numbers (the dots), on/off per browser (ll_gtrend). fitLine() is pure: points
-   [{x,y}] -> {m, b} for y = m*x + b, or null with fewer than two. */
+/* The 5-game line (2026-12-14): his average over his last five games played,
+   beside the season average, on/off per browser (ll_gtrend). Replaced a
+   least-squares trendline, which said too little. */
 let GCTREND=(()=>{ try{ return localStorage.getItem('ll_gtrend')==='1'; }catch(e){ return false; } })();
-function fitLine(pts){
-  const P=(pts||[]).filter(p=>p&&p.y!=null&&isFinite(p.y));
-  if(P.length<2) return null;
-  const n=P.length, mx=P.reduce((a,p)=>a+p.x,0)/n, my=P.reduce((a,p)=>a+p.y,0)/n;
-  const sxx=P.reduce((a,p)=>a+(p.x-mx)**2,0);
-  if(!sxx) return null;
-  const m=P.reduce((a,p)=>a+(p.x-mx)*(p.y-my),0)/sxx;
-  return {m, b:my-m*mx};
-}
 let GCSTAT=(()=>{ try{ const v=localStorage.getItem('ll_gchart'); return GCSTATS.some(x=>x[0]===v)?v:'PTS'; }catch(e){ return 'PTS'; } })();
 function seasonAvgSeries(games,stat){
   const g=(games||[]).filter(x=>x&&!x.dnp&&x.s).slice().sort((a,b)=>a.day.localeCompare(b.day));
   const pct=stat==='FGP'||stat==='FTP', m=stat==='FGP'?'FG':'FT', a=m+'A';
   let sum=0, mk=0, at=0, n=0;
-  const out=[];
+  const out=[], raw=[];
+  /* r5: the last five games played (fewer at the start); a rate is their makes
+     over their attempts. */
   g.forEach(x=>{
     const s=x.s;
     if(pct){
-      const gm=+s[m]||0, ga=+s[a]||0; mk+=gm; at+=ga;
-      out.push({day:x.day, v:ga?gm/ga*100:null, avg:at?mk/at*100:null});
+      const gm=+s[m]||0, ga=+s[a]||0; mk+=gm; at+=ga; raw.push([gm,ga]);
+      const w=raw.slice(-5), wm=w.reduce((t,r)=>t+r[0],0), wa=w.reduce((t,r)=>t+r[1],0);
+      out.push({day:x.day, v:ga?gm/ga*100:null, avg:at?mk/at*100:null, r5:wa?wm/wa*100:null});
     } else {
-      const v=+s[stat]||0; sum+=v; n++;
-      out.push({day:x.day, v, avg:sum/n});
+      const v=+s[stat]||0; sum+=v; n++; raw.push(v);
+      const w=raw.slice(-5);
+      out.push({day:x.day, v, avg:sum/n, r5:w.reduce((t,r)=>t+r,0)/w.length});
     }
   });
   return out;
@@ -8604,12 +8599,12 @@ function gchartHtml(name,games){
   if(games==null) return '';
   const opts=GCSTATS.map(([k,l])=>`<option value="${k}"${k===GCSTAT?' selected':''}>${l}</option>`).join('');
   const head=`<h5 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">SEASON AVERAGE, GAME BY GAME <select data-gcstat="${htmlEsc(name)}" style="width:auto">${opts}</select>
-    <label style="display:inline-flex;align-items:center;gap:5px;font-weight:normal;text-transform:none;letter-spacing:0;cursor:pointer"><input type="checkbox" data-gctrend${GCTREND?' checked':''}> Trendline</label></h5>`;
+    <label style="display:inline-flex;align-items:center;gap:5px;font-weight:normal;text-transform:none;letter-spacing:0;cursor:pointer;white-space:nowrap"><input type="checkbox" data-gctrend${GCTREND?' checked':''}> 5-game average</label></h5>`;
   const pts=seasonAvgSeries(games,GCSTAT), pct=GCSTAT==='FGP'||GCSTAT==='FTP';
   const pl=pts.filter(p=>p.avg!=null);
   if(pl.length<2) return head+'<div class="none">Not enough games on file yet this season.</div>';
   const W=600,H=230,L=40,R=14,T=12,B=26;
-  const vals=pts.flatMap(p=>[p.v,p.avg]).filter(v=>v!=null);
+  const vals=pts.flatMap(p=>GCTREND?[p.v,p.avg,p.r5]:[p.v,p.avg]).filter(v=>v!=null);
   let lo=Math.min(...vals), hi=Math.max(...vals);
   if(hi-lo<1){ hi+=0.5; lo-=0.5; }
   const pad=(hi-lo)*0.08; hi+=pad; lo=Math.max(0,lo-pad); if(pct) hi=Math.min(100,hi);
@@ -8625,15 +8620,13 @@ function gchartHtml(name,games){
   const hits=pts.map((p,i)=>p.avg==null?'':`<circle cx="${X(i).toFixed(1)}" cy="${Y(p.avg).toFixed(1)}" r="6" fill="transparent"><title>${lbl(p.day)}: average ${f(p.avg)} after ${i+1} game${i?'s':''}</title></circle>`).join('');
   const last=pl[pl.length-1], first=pl[0], d=last.avg-first.avg;
   const lab=GCSTATS.find(x=>x[0]===GCSTAT)[1];
-  /* The trendline runs across the whole chart, clipped to its frame. */
   let tl='', tt='';
-  const fit=GCTREND?fitLine(pts.map((p,i)=>({x:i,y:p.v}))):null;
-  if(fit){
-    const n=pts.length-1, cl=v=>Math.max(lo,Math.min(hi,v));
-    const y0=fit.b, y1=fit.m*n+fit.b;
-    tl=`<line x1="${X(0).toFixed(1)}" y1="${Y(cl(y0)).toFixed(1)}" x2="${X(n).toFixed(1)}" y2="${Y(cl(y1)).toFixed(1)}" stroke="var(--dyn)" stroke-width="2" stroke-dasharray="6 4"><title>Trendline: ${f(cl(y0))} to ${f(cl(y1))}</title></line>`;
-    const per=fit.m*10, flat=Math.abs(per)<(pct?0.5:0.1);
-    tt=` Trendline (dashed): ${flat?'flat':`${per>0?'up':'down'} ${Math.abs(per).toFixed(1)}${pct?' pts':''} every 10 games`}.`;
+  if(GCTREND){
+    const pl5=pts.map((p,i)=>p.r5==null?null:`${X(i).toFixed(1)},${Y(p.r5).toFixed(1)}`).filter(Boolean).join(' ');
+    const h5=pts.map((p,i)=>p.r5==null?'':`<circle cx="${X(i).toFixed(1)}" cy="${Y(p.r5).toFixed(1)}" r="5" fill="transparent"><title>${lbl(p.day)}: ${f(p.r5)} over his last ${Math.min(5,i+1)} game${i?'s':''}</title></circle>`).join('');
+    tl=`<polyline points="${pl5}" fill="none" stroke="var(--dyn)" stroke-width="2" stroke-dasharray="6 4" stroke-linejoin="round"/>${h5}`;
+    const r=pts[pts.length-1].r5;
+    if(r!=null) tt=` Dashed: last 5 games, now <b>${f(r)}</b> (${r>=last.avg?'above':'below'} his season average).`;
   }
   return head+`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${htmlEsc(lab)} season average by game" style="display:block;max-width:100%">${grid}${ticks}${dots}
     <polyline points="${line}" fill="none" stroke="var(--amber)" stroke-width="2.5" stroke-linejoin="round"/>${tl}${hits}</svg>
