@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-13.1">
+<meta name="ll-build" content="2026-12-14.1">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -4680,7 +4680,8 @@ const isRosterMove=e=>!!e&&MOVEKINDS.includes(e.kind)
   &&!(e.kind==='sign'&&(/^Nominated /.test(e.detail||'')||/may match$/.test(e.detail||'')));
 const rosterMoves=log=>(log||[]).filter(isRosterMove);
 /* An offer, a decline, a withdrawal and a veto are between the two clubs in the
-   trade (and the commissioner, who has to be able to veto). They are logged as
+   trade and nobody else — not the commissioner or a deputy either (league decision,
+   2026-12-14: a pending offer is no one else's business, so there is no veto). They are logged as
    kind 'trade' but are not roster moves, so logPrivate() is just "a trade entry
    that is not an execution". The clubs are read from the entry's team field,
    "A / B", so entries written before this need no migration. An executed trade
@@ -4689,7 +4690,6 @@ const rosterMoves=log=>(log||[]).filter(isRosterMove);
 const logPrivate=e=>!!e&&e.kind==='trade'&&!/EXECUTED|Commissioner moved/.test(e.detail||'');
 function logSeen(e){
   if(!logPrivate(e)) return true;
-  if(hasComm()) return true;
   return !!me&&String(e.team||'').split(' / ').includes(me);
 }
 /* Every transaction, roster move or not, as a CSV. The export is a backup, so
@@ -5991,7 +5991,7 @@ function drawMe(){
       ${seasonLive()?`<div class="capcell"><dt>Injured reserve</dt><dd>${irCount(T)} / ${S.cfg.ir??2}</dd></div>`:''}
     </dl>`}
     ${(()=>{
-      const inbox=(S.trades||[]).filter(x=>x.status==='pending'&&(x.b===T||x.a===T));
+      const inbox=(S.trades||[]).filter(x=>x.status==='pending'&&(x.b===T||x.a===T)&&offerSeen(x));
       if(!inbox.length) return '';
       return `<div class="okbox" style="margin-bottom:14px"><b>${inbox.length} open trade offer${inbox.length===1?'':'s'}.</b>
         ${inbox.map(x=>`${x.a} &#8594; ${x.b}: ${x.give.join(', ')||'nothing'} for ${x.get.join(', ')||'nothing'}
@@ -9981,8 +9981,10 @@ function blockPick(team,p){
 /* Which side of the builder is the signed-in GM's, or null if neither. The
    commissioner has no club, so he answers for whichever club he is acting as. */
 function tradeSideOf(v){
-  if(!me) return null;
-  const t=isComm()?meTeam():me;
+  /* The commissioner login has no club, and offers are private to the clubs in
+     them (2026-12-14), so it builds trades but proposes none. */
+  if(!me||isComm()) return null;
+  const t=me;
   return (v.a===t||v.b===t) ? t : null;
 }
 function drawTrade(){
@@ -10016,7 +10018,7 @@ function drawTrade(){
   if($('proposeNote')) $('proposeNote').textContent = !me
     ? 'Sign in to propose a trade. Anyone can build one here and see what it would do.'
     : !mine ? `Build any trade you like here \u2014 but ${
-        isComm()?'pick a club you are acting for to propose it':'you can only propose one your own club is in'}.`
+        isComm()?'offers are private to the clubs in them, so the commissioner login proposes none (the Move tool records a deal agreed elsewhere)':'you can only propose one your own club is in'}.`
     : '';
   $('emailBtn').disabled=!v.pa.length&&!v.pb.length&&!v.ka.length&&!v.kb.length;
   drawBadges();
@@ -10031,7 +10033,7 @@ var CHATNEW=0, CHATPEEK=0;   // var, not let: render() can reach drawBadges() ea
 const chatSeen=()=>{ try{ return localStorage.getItem('ll_chatseen')||''; }catch(e){ return ''; } };
 const setChatSeen=ts=>{ try{ if(ts) localStorage.setItem('ll_chatseen',ts); }catch(e){} };
 function drawBadges(){
-  const pend=(S.trades||[]).filter(t=>t.status==='pending'&&(isComm()||(me&&t.b===me))).length;
+  const pend=(S.trades||[]).filter(t=>t.status==='pending'&&!isComm()&&me&&t.b===me).length;
   if($('tCount')) $('tCount').textContent=pend?String(pend):'';
   const c=CHATNEW>0?String(Math.min(CHATNEW,99)):'';
   ['chatBadge','chatBadge2'].forEach(id=>{ if($(id)) $(id).textContent=c; });
@@ -10131,12 +10133,15 @@ function offerSide(names,picks){
     pickName(k.y,k.from)+(k.prot?` (top ${k.prot} protected${k.roll?', rolls over':''})`:'')));
   return out.length?htmlEsc(out.join(', ')):'nothing';
 }
+/* Who may see an offer: the two clubs in it, signed in as themselves. */
+const offerSeen=tr=>!!tr&&!!me&&!isComm()&&(me===tr.a||me===tr.b);
 function drawOffers(){
-  /* Only the two clubs in an offer (and the commissioner) see it. The index into
-     S.trades is kept, because the buttons below act on it. */
-  const T=(S.trades||[]).map((tr,i)=>[tr,i]).filter(([tr])=>hasComm()||(!!me&&(me===tr.a||me===tr.b)));
+  /* Only the two clubs in an offer see it — not the commissioner login, and a
+     deputy only as a GM in his own offers (2026-12-14). The index into S.trades is
+     kept, because the buttons below act on it. */
+  const T=(S.trades||[]).map((tr,i)=>[tr,i]).filter(([tr])=>offerSeen(tr));
   $('offers').innerHTML=T.length?T.map(([tr,i])=>{
-    const mine=me===tr.b||hasComm(), own=me===tr.a||hasComm();
+    const mine=me===tr.b, own=me===tr.a;
     return `<div class="offer">
       <div class="oh"><b>${tr.a} &#8594; ${tr.b}</b><span class="st ${tr.status}">${tr.status}</span>
         <span class="t" style="font-family:var(--mono);font-size:var(--t1);color:var(--dim)">${fmt(tr.ts)} &#183; offered by ${tr.by}</span></div>
@@ -10150,8 +10155,6 @@ function drawOffers(){
         ${mine?`<button class="btn" data-acc="${i}">Accept and execute</button>
                 <button class="btn danger" data-rej="${i}">Reject</button>`:''}
         ${own&&!mine?`<button class="btn ghost" data-rej="${i}">Withdraw</button>`:''}
-        ${hasComm()&&!mine?`<button class="btn" data-force="${i}">Execute as commissioner</button>`:''}
-        ${hasComm()?`<button class="btn danger" data-veto="${i}">Veto</button>`:''}
         <button class="btn ghost" data-mail="${i}">Email</button></div>`:
         `<div class="t" style="font-family:var(--mono);font-size:var(--t1);color:var(--dim)">
           ${tr.status} ${tr.resolvedBy?'by '+tr.resolvedBy:''} ${tr.resolvedTs?'&#183; '+fmt(tr.resolvedTs):''}</div>`}
@@ -10161,21 +10164,11 @@ function drawOffers(){
     const bad=recheckTrade(tr);
     if(bad.length) return alert('This trade is no longer legal:\n\n\u2022 '+bad.join('\n\u2022 '));
     if(!confirm(`Accept this trade?\n\n${tr.a} sends: ${tr.give.join(', ')||'nothing'}\n${tr.b} sends: ${tr.get.join(', ')||'nothing'}\n\nPlayers move immediately and it is logged.`))return;
-    tr.status='accepted';tr.resolvedBy=isComm()?'Commissioner':me;tr.resolvedTs=now();
-    await applyTrade(tr);});
-  $('offers').querySelectorAll('[data-force]').forEach(b=>b.onclick=async()=>{
-    const tr=S.trades[+b.dataset.force];
-    const bad=recheckTrade(tr);
-    if(bad.length&&!confirm('This trade breaks the cap rules:\n\n\u2022 '+bad.join('\n\u2022 ')+'\n\nPush it through anyway?'))return;
-    if(!bad.length&&!confirm('Execute this trade now as commissioner?'))return;
-    tr.status='accepted';tr.resolvedBy='Commissioner';tr.resolvedTs=now();
+    tr.status='accepted';tr.resolvedBy=me;tr.resolvedTs=now();
     await applyTrade(tr);});
   $('offers').querySelectorAll('[data-rej]').forEach(b=>b.onclick=async()=>{
-    const tr=S.trades[+b.dataset.rej];tr.status='rejected';tr.resolvedBy=isComm()?'Commissioner':me;tr.resolvedTs=now();
+    const tr=S.trades[+b.dataset.rej];tr.status='rejected';tr.resolvedBy=me;tr.resolvedTs=now();
     await commit({kind:'trade',team:`${tr.a} / ${tr.b}`,detail:'Offer declined'});});
-  $('offers').querySelectorAll('[data-veto]').forEach(b=>b.onclick=async()=>{
-    const tr=S.trades[+b.dataset.veto];tr.status='vetoed';tr.resolvedBy='Commissioner';tr.resolvedTs=now();
-    await commit({kind:'trade',team:`${tr.a} / ${tr.b}`,detail:'Vetoed by the commissioner'});});
   $('offers').querySelectorAll('[data-mail]').forEach(b=>b.onclick=()=>{
     const tr=S.trades[+b.dataset.mail];
     const body=`${tr.a} sends:\n  ${offerSide(tr.give,tr.givePk)}\n\n`
@@ -10196,12 +10189,11 @@ $('propose').onclick=async()=>{
      accepts, nothing about the pick has changed. */
   const pk=ks=>ks.map(k=>({y:k.y,from:k.from,
     prot:(PICKPROT[k.id]||{}).prot||0, roll:!!(PICKPROT[k.id]||{}).roll}));
-  S.trades.unshift({ts:now(),by:isComm()?'Commissioner':me,a:v.a,b:v.b,
+  S.trades.unshift({ts:now(),by:me,a:v.a,b:v.b,
     give:v.pa.map(p=>p.n),get:v.pb.map(p=>p.n),
     givePk:pk(v.ka),getPk:pk(v.kb),status:'pending'});
   selA.clear();selB.clear();selPA.clear();selPB.clear();
-  const nm=(ps,ks)=>ps.map(p=>p.n).concat(ks.map(k=>pickName(k.y,k.from))).join(', ')||'nothing';
-  await commit({kind:'trade',team:`${v.a} / ${v.b}`,detail:`Offer made — ${nm(v.pa,v.ka)} for ${nm(v.pb,v.kb)}`});
+  await commit({kind:'trade',team:`${v.a} / ${v.b}`,detail:'Offer made'});
   /* The offer is saved and on their Trades tab either way; the mail is a nudge. */
   const them=S.teams[v.b]||{};
   if(them.email){
@@ -12563,7 +12555,7 @@ function drawHome(){
       cards.push(homeCard('Tonight',`${tips.length} <span class="hof">playing</span>`,
         tips.length?`First tip ${clock12(Math.min(...tips))}`:'No games'));
     }
-    const offers=(S.trades||[]).filter(t=>t.status==='pending'&&t.b===T);
+    const offers=(S.trades||[]).filter(t=>t.status==='pending'&&t.b===T&&offerSeen(t));
     cards.push(homeCard('Offers',`${offers.length}`,
       offers.length?`From ${offers.map(o=>htmlEsc(o.a)).join(', ')}`:''));
     if(!seasonLive())

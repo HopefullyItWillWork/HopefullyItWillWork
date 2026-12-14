@@ -3420,8 +3420,8 @@ const ok = (name, cond, extra='') => { ran++; if(cond) console.log('  PASS  '+na
        including recording a deal the two clubs agreed away from the app. */
     X.me = '__comm__';
     const acting = g('meTeam')();
-    ok('the commissioner is whichever club he is acting for',
-       g('tradeSideOf')(side(acting, other1)) === acting, String(acting));
+    ok('the commissioner login proposes no trade: offers are private to their clubs (2026-12-14)',
+       g('tradeSideOf')(side(acting, other1)) === null, String(acting));
     ok('...and not one he is not', g('tradeSideOf')(
        side(T3.find(t => t !== acting), T3.find(t => t !== acting && t !== T3.find(x => x !== acting)))) === null);
 
@@ -4553,7 +4553,7 @@ const ok = (name, cond, extra='') => { ran++; if(cond) console.log('  PASS  '+na
     ok('a party sees its own offer in the log', seen(A) === true && seen(B) === true);
     ok('a third club does not', seen(C) === false);
     ok('a signed-out visitor does not', seen(null) === false);
-    ok('the commissioner login does (he has to be able to veto)', seen('__comm__') === true);
+    ok('the commissioner login does not', seen('__comm__') === false);
     ok('declines and vetoes are private too', (X.me = C, !g('logSeen')({kind:'trade', team:`${A} / ${B}`, detail:'Offer declined'})
         && !g('logSeen')({kind:'trade', team:`${A} / ${B}`, detail:'Vetoed by the commissioner'})));
     X.me = C;
@@ -4575,7 +4575,8 @@ const ok = (name, cond, extra='') => { ran++; if(cond) console.log('  PASS  '+na
     ok('...and shows it, with its buttons, to the other party', /Aaa Player/.test(document.getElementById('offers').innerHTML)
        && /data-acc="0"/.test(document.getElementById('offers').innerHTML));
     X.me = '__comm__'; g('drawOffers')();
-    ok('...and to the commissioner', /Aaa Player/.test(document.getElementById('offers').innerHTML));
+    ok('...but not to the commissioner login', !/Aaa Player/.test(document.getElementById('offers').innerHTML));
+    ok('...and nobody has a Veto or Execute-as-commissioner button', !/data-veto|data-force/.test(document.getElementById('offers').innerHTML));
 
     /* The announcement. */
     tr.status = 'accepted'; tr.resolvedTs = new Date().toISOString(); tr.resolvedBy = B;
