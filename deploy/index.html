@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-14.4">
+<meta name="ll-build" content="2026-12-14.6">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -2222,6 +2222,7 @@ input,select,textarea{background:var(--field);border-color:var(--fieldln)}
     <div id="rDynBox" hidden></div>
     <div id="rDynBanner" hidden></div>
     <div class="lutools"><div class="toggle pvbar" role="group" aria-label="What the table shows"></div></div>
+    <p class="note" id="rBuzzNote" hidden>Who other fantasy managers are grabbing and letting go. <b>On ESPN teams</b> is the share of ESPN fantasy teams that have him; <b>Today</b> and <b>This week</b> are how much that share moved, in points. <b>Sleeper, last day</b> counts people who added or dropped him on Sleeper in the past 24 hours. <b>Trend</b> sums it up in a word.</p>
     <div class="scroller" id="rScroll" data-cap="1" data-pin2="1"><table id="raterTbl">
       <thead><tr>
         <th class="l" id="rRkHead">#</th><th class="l" data-k="n">Player</th><th class="l hide" data-k="t">Club</th>
@@ -8568,6 +8569,19 @@ function glogFill(root){
    Missed games are left out. From the same box scores as Last 5 games. */
 const GCSTATS=[['PTS','Points'],['TRB','Rebounds'],['AST','Assists'],['P3','3-pointers'],['STL','Steals'],['BLK','Blocks'],
   ['TOV','Turnovers'],['FGP','FG%'],['FTP','FT%'],['MP','Minutes']];
+/* Trendline (2026-12-14): a least-squares straight line through the game-by-game
+   numbers (the dots), on/off per browser (ll_gtrend). fitLine() is pure: points
+   [{x,y}] -> {m, b} for y = m*x + b, or null with fewer than two. */
+let GCTREND=(()=>{ try{ return localStorage.getItem('ll_gtrend')==='1'; }catch(e){ return false; } })();
+function fitLine(pts){
+  const P=(pts||[]).filter(p=>p&&p.y!=null&&isFinite(p.y));
+  if(P.length<2) return null;
+  const n=P.length, mx=P.reduce((a,p)=>a+p.x,0)/n, my=P.reduce((a,p)=>a+p.y,0)/n;
+  const sxx=P.reduce((a,p)=>a+(p.x-mx)**2,0);
+  if(!sxx) return null;
+  const m=P.reduce((a,p)=>a+(p.x-mx)*(p.y-my),0)/sxx;
+  return {m, b:my-m*mx};
+}
 let GCSTAT=(()=>{ try{ const v=localStorage.getItem('ll_gchart'); return GCSTATS.some(x=>x[0]===v)?v:'PTS'; }catch(e){ return 'PTS'; } })();
 function seasonAvgSeries(games,stat){
   const g=(games||[]).filter(x=>x&&!x.dnp&&x.s).slice().sort((a,b)=>a.day.localeCompare(b.day));
@@ -8589,7 +8603,8 @@ function seasonAvgSeries(games,stat){
 function gchartHtml(name,games){
   if(games==null) return '';
   const opts=GCSTATS.map(([k,l])=>`<option value="${k}"${k===GCSTAT?' selected':''}>${l}</option>`).join('');
-  const head=`<h5 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">SEASON AVERAGE, GAME BY GAME <select data-gcstat="${htmlEsc(name)}" style="width:auto">${opts}</select></h5>`;
+  const head=`<h5 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">SEASON AVERAGE, GAME BY GAME <select data-gcstat="${htmlEsc(name)}" style="width:auto">${opts}</select>
+    <label style="display:inline-flex;align-items:center;gap:5px;font-weight:normal;text-transform:none;letter-spacing:0;cursor:pointer"><input type="checkbox" data-gctrend${GCTREND?' checked':''}> Trendline</label></h5>`;
   const pts=seasonAvgSeries(games,GCSTAT), pct=GCSTAT==='FGP'||GCSTAT==='FTP';
   const pl=pts.filter(p=>p.avg!=null);
   if(pl.length<2) return head+'<div class="none">Not enough games on file yet this season.</div>';
@@ -8597,7 +8612,7 @@ function gchartHtml(name,games){
   const vals=pts.flatMap(p=>[p.v,p.avg]).filter(v=>v!=null);
   let lo=Math.min(...vals), hi=Math.max(...vals);
   if(hi-lo<1){ hi+=0.5; lo-=0.5; }
-  const pad=(hi-lo)*0.08; hi+=pad; lo=Math.max(0,lo-pad);
+  const pad=(hi-lo)*0.08; hi+=pad; lo=Math.max(0,lo-pad); if(pct) hi=Math.min(100,hi);
   const X=i=>L+(W-L-R)*(pts.length===1?0.5:i/(pts.length-1)), Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
   const f=v=>pct?v.toFixed(1)+'%':v.toFixed(1);
   const grid=[0,1,2,3,4].map(k=>{ const v=lo+(hi-lo)*k/4, y=Y(v).toFixed(1);
@@ -8610,17 +8625,29 @@ function gchartHtml(name,games){
   const hits=pts.map((p,i)=>p.avg==null?'':`<circle cx="${X(i).toFixed(1)}" cy="${Y(p.avg).toFixed(1)}" r="6" fill="transparent"><title>${lbl(p.day)}: average ${f(p.avg)} after ${i+1} game${i?'s':''}</title></circle>`).join('');
   const last=pl[pl.length-1], first=pl[0], d=last.avg-first.avg;
   const lab=GCSTATS.find(x=>x[0]===GCSTAT)[1];
+  /* The trendline runs across the whole chart, clipped to its frame. */
+  let tl='', tt='';
+  const fit=GCTREND?fitLine(pts.map((p,i)=>({x:i,y:p.v}))):null;
+  if(fit){
+    const n=pts.length-1, cl=v=>Math.max(lo,Math.min(hi,v));
+    const y0=fit.b, y1=fit.m*n+fit.b;
+    tl=`<line x1="${X(0).toFixed(1)}" y1="${Y(cl(y0)).toFixed(1)}" x2="${X(n).toFixed(1)}" y2="${Y(cl(y1)).toFixed(1)}" stroke="var(--dyn)" stroke-width="2" stroke-dasharray="6 4"><title>Trendline: ${f(cl(y0))} to ${f(cl(y1))}</title></line>`;
+    const per=fit.m*10, flat=Math.abs(per)<(pct?0.5:0.1);
+    tt=` Trendline (dashed): ${flat?'flat':`${per>0?'up':'down'} ${Math.abs(per).toFixed(1)}${pct?' pts':''} every 10 games`}.`;
+  }
   return head+`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${htmlEsc(lab)} season average by game" style="display:block;max-width:100%">${grid}${ticks}${dots}
-    <polyline points="${line}" fill="none" stroke="var(--amber)" stroke-width="2.5" stroke-linejoin="round"/>${hits}</svg>
+    <polyline points="${line}" fill="none" stroke="var(--amber)" stroke-width="2.5" stroke-linejoin="round"/>${tl}${hits}</svg>
     <div class="none" style="margin-top:4px">${htmlEsc(lab)}: <b>${f(last.avg)}</b> ${pct?'on the season':'a game'} over ${pts.length} game${pts.length===1?'':'s'}`
-    +` \u00b7 ${d>=0?'+':'\u2212'}${Math.abs(d).toFixed(1)}${pct?' pts':''} since his first game. Line: season average; dots: each game.</div>`;
+    +` \u00b7 ${d>=0?'+':'\u2212'}${Math.abs(d).toFixed(1)}${pct?' pts':''} since his first game. Line: season average; dots: each game.${tt}</div>`;
 }
 function gchartFill(root){
   root.querySelectorAll('[data-gchart]').forEach(el=>{
     const n=el.dataset.gchart;
     const draw=g=>{ if(!el.isConnected) return; el.innerHTML=gchartHtml(n,g);
       const sel=el.querySelector('[data-gcstat]');
-      if(sel) sel.onchange=()=>{ GCSTAT=sel.value; try{ localStorage.setItem('ll_gchart',GCSTAT); }catch(e){} draw(g); }; };
+      if(sel) sel.onchange=()=>{ GCSTAT=sel.value; try{ localStorage.setItem('ll_gchart',GCSTAT); }catch(e){} draw(g); };
+      const tb=el.querySelector('[data-gctrend]');
+      if(tb) tb.onchange=()=>{ GCTREND=tb.checked; try{ localStorage.setItem('ll_gtrend',GCTREND?'1':'0'); }catch(e){} draw(g); }; };
     glogLoad(n,120).then(draw);
   });
 }
@@ -10995,13 +11022,32 @@ function espnKeyHit(name,M){
 const ownOf=name=>espnKeyHit(name,NBAP.own);
 const slOf=name=>espnKeyHit(name,NBAP.sl&&NBAP.sl.by);
 const sgn1=v=>v==null?'&#8212;':(v>0?'+':v<0?'\u2212':'')+Math.abs(v).toFixed(1);
-function buzzLine(name){
+/* One word for the direction, so nobody has to read the numbers: ESPN's 7-day
+   change in % rostered (5+ points is fast), else Sleeper's 24-hour net adds. */
+function buzzTrend(name){
   const o=ownOf(name), l=slOf(name);
+  let v=null, fast=5, step=1;
+  if(o&&o.d7!=null) v=o.d7; else if(l){ v=l.a-l.d; fast=50; step=10; }
+  if(v==null) return null;
+  const k=v>=fast?2:v>=step?1:v<=-fast?-2:v<=-step?-1:0;
+  return {k, score:v/fast, word:['Dropping fast','Being dropped','Steady','Being picked up','Hot pickup'][k+2]};
+}
+function buzzChip(t){
+  if(!t) return '&#8212;';
+  const col=t.k>0?'var(--space)':t.k<0?'var(--tax)':'var(--dim)';
+  return `<span style="color:${col};font-weight:${Math.abs(t.k)===2?700:400};white-space:nowrap">${t.k>0?'▲':t.k<0?'▼':'–'} ${t.word}</span>`;
+}
+function buzzLine(name){
+  const o=ownOf(name), l=slOf(name), t=buzzTrend(name);
   if(!o&&!l) return '';
+  const pts=v=>`${v>0?'up':'down'} ${Math.abs(v).toFixed(1)} point${Math.abs(v)===1?'':'s'}`;
   const parts=[];
-  if(o) parts.push(`Rostered in <b>${o.p.toFixed(1)}%</b> of ESPN leagues${o.d7!=null?` \u00b7 ${sgn1(o.d7)} over ${o.span>=7?'7 days':o.span+' day'+(o.span===1?'':'s')}`:''}${o.d1!=null?` \u00b7 ${sgn1(o.d1)} since yesterday`:''}`);
-  if(l) parts.push(`Sleeper, last 24 hours: <b>${l.a}</b> added, <b>${l.d}</b> dropped`);
-  return `<div class="okbox injline"><b>Pickups:</b> ${parts.join('. ')}.</div>`;
+  if(o){
+    const ch=[o.d7?`${pts(o.d7)} ${o.span>=7?'this week':`in ${o.span} day${o.span===1?'':'s'}`}`:'',o.d1?`${pts(o.d1)} today`:''].filter(Boolean);
+    parts.push(`On <b>${o.p.toFixed(0)}%</b> of ESPN fantasy teams${ch.length?` (${ch.join(', ')})`:''}`);
+  }
+  if(l) parts.push(`On Sleeper in the last day, <b>${l.a}</b> ${l.a===1?'person':'people'} added him and <b>${l.d}</b> dropped him`);
+  return `<div class="okbox injline"><b>Pickups:</b> ${buzzChip(t)}. ${parts.join('. ')}.</div>`;
 }
 /* ESPN fantasy eligibility ("G, F"), through the same name resolution. */
 function espnPosOf(name){
@@ -12365,12 +12411,11 @@ const RATERHEAD_TREND='<th class="l" id="rRkHead">#</th><th class="l" data-k="n"
   +'<th data-k="trs" title="Player rating, this season">Season</th><th data-k="trk" title="Season rank">Rank</th>';
 const RATERHEAD_NEWS='<th class="l" id="rRkHead">#</th><th class="l" data-k="n">Player</th><th class="l hide" data-k="t">Club</th><th class="hide2" data-k="g">G</th><th class="l">Injury news</th>';
 const RATERHEAD_BUZZ='<th class="l" id="rRkHead">#</th><th class="l" data-k="n">Player</th><th class="l hide" data-k="t">Club</th><th class="hide2" data-k="g">G</th>'
-  +'<th data-k="own" title="Share of ESPN fantasy leagues that roster him">ESPN rost%</th>'
-  +'<th data-k="od1" title="Change in ESPN rostered % since yesterday\u2019s snapshot">1 day</th>'
-  +'<th data-k="od7" title="Change in ESPN rostered % over the last 7 days (fewer until a week of snapshots is kept)">7 days</th>'
-  +'<th data-k="oc" title="ESPN\u2019s own change figure">ESPN chg</th>'
-  +'<th data-k="sla" title="Sleeper adds, last 24 hours">Sl adds</th><th data-k="sld" title="Sleeper drops, last 24 hours">Sl drops</th>'
-  +'<th data-k="sln" title="Sleeper adds minus drops, last 24 hours">Sl net</th>';
+  +'<th class="l" data-k="btr" title="Which way he is moving: ESPN\u2019s change this week, or Sleeper\u2019s adds minus drops">Trend</th>'
+  +'<th data-k="own" title="Share of ESPN fantasy teams that have him">On ESPN teams</th>'
+  +'<th data-k="od1" title="Change in that share since yesterday, in percentage points">Today</th>'
+  +'<th data-k="od7" title="Change in that share over the last 7 days, in percentage points">This week</th>'
+  +'<th data-k="sln" title="Sleeper, last 24 hours: people who added him and people who dropped him">Sleeper, last day</th>';
 const RATERHEAD_CONTRACT='<th class="l" id="rRkHead">#</th><th class="l" data-k="n">Player</th><th class="l hide" data-k="t">Club</th><th class="hide2" data-k="g">G</th>'
   +'<th class="l" data-k="cstat">Status</th><th data-k="cs0" id="rC0"></th><th data-k="cs1" id="rC1"></th><th data-k="cs2" id="rC2"></th><th data-k="cs3" id="rC3"></th>'
   +'<th data-k="cyrs">Yrs</th><th class="l">Option</th><th class="l">Rights</th><th data-k="cacq">Acq</th>';
@@ -12404,6 +12449,7 @@ function drawRater(){
     if(hr&&RATERHEAD0==null) RATERHEAD0=hr.innerHTML;
     if(hr&&hr.dataset.v!==PVIEW){ hr.innerHTML=PVIEW==='trend'?RATERHEAD_TREND:PVIEW==='buzz'?RATERHEAD_BUZZ:PVIEW==='news'?RATERHEAD_NEWS:PVIEW==='contract'?RATERHEAD_CONTRACT:RATERHEAD0; hr.dataset.v=PVIEW; }
     if(hr&&PVIEW==='contract') [0,1,2,3].forEach(k=>{ const h=hr.querySelector('#rC'+k); if(h) h.textContent=seasonAt(curSeason(),k); }); }
+  if($('rBuzzNote')) $('rBuzzNote').hidden=PVIEW!=='buzz';
   if(PVIEW==='trend') ['d7','d15','d30','szn'].forEach(w=>{ if(!LIVE[w]&&!ROSTRIED['tr'+w]){ ROSTRIED['tr'+w]=1; loadLive(w).then(()=>drawRater()); } });
   const basis=raterBasis();
   if($('rBasis')&&$('rBasis').value!==basis) $('rBasis').value=basis;   // set from the Stats bar too
@@ -12430,9 +12476,9 @@ function drawRater(){
   /* A sort column the current view has no header for falls back, without disturbing the saved one. */
   if(PVIEW==='trend'&&!(S0.col in TRC||S0.col==='trk'||['n','t','g'].includes(S0.col))) S0={col:'trs',desc:true};
   if(PVIEW==='news'&&!['n','t','g'].includes(S0.col)) S0={col:'tot',desc:true};
-  const BZC=['own','od1','od7','oc','sla','sld','sln'];
-  if(PVIEW==='buzz'&&!(BZC.includes(S0.col)||['n','t','g'].includes(S0.col))) S0={col:'od7',desc:true};
-  const bzv=(p,c)=>{ if(c[0]==='o'){ const o=ownOf(p.n); return !o?null:c==='own'?o.p:c==='od1'?o.d1:c==='od7'?o.d7:o.c; }
+  const BZC=['btr','own','od1','od7','sln'];
+  if(PVIEW==='buzz'&&!(BZC.includes(S0.col)||['n','t','g'].includes(S0.col))) S0={col:'btr',desc:true};
+  const bzv=(p,c)=>{ if(c==='btr'){ const t=buzzTrend(p.n); return t?t.score:null; } if(c[0]==='o'){ const o=ownOf(p.n); return !o?null:c==='own'?o.p:c==='od1'?o.d1:c==='od7'?o.d7:o.c; }
     const l=slOf(p.n); return !l?null:c==='sla'?l.a:c==='sld'?l.d:l.a-l.d; };
   const CTC=['cstat','cs0','cs1','cs2','cs3','cyrs','cacq'];
   if(PVIEW==='contract'&&!(CTC.includes(S0.col)||['n','t','g'].includes(S0.col))) S0={col:'cs0',desc:true};
@@ -12468,8 +12514,8 @@ function drawRater(){
       if(PVIEW==='buzz'){
         const o=ownOf(p.n), l=slOf(p.n), D='&#8212;';
         const ch=v=>`<td class="zraw"${v>0?' style="color:var(--space)"':v<0?' style="color:var(--tax)"':''}>${sgn1(v)}</td>`;
-        return head+`<td class="zraw">${o?o.p.toFixed(1)+'%':D}</td>${ch(o?o.d1:null)}${ch(o?o.d7:null)}${ch(o?o.c:null)}`
-          +`<td class="zraw">${l?l.a:D}</td><td class="zraw">${l?l.d:D}</td>${ch(l?l.a-l.d:null).replace(/\.0</,'<')}${actCell(p.n)}</tr>`;
+        const sl=l?`<td class="zraw" style="white-space:nowrap"><span style="color:var(--space)">+${l.a} added</span> \u00b7 <span style="color:var(--tax)">${l.d} dropped</span></td>`:`<td class="zraw">${D}</td>`;
+        return head+`<td class="l">${buzzChip(buzzTrend(p.n))}</td><td class="zraw">${o?o.p.toFixed(0)+'%':D}</td>${ch(o?o.d1:null)}${ch(o?o.d7:null)}${sl}${actCell(p.n)}</tr>`;
       }
       if(PVIEW==='contract'){
         const o=contractOf(p.n), q=o.p, D='&#8212;', wv=!o.signed&&onWire(p.n);

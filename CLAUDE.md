@@ -596,9 +596,12 @@ his club's games. The card draws a DNP row of dashes.
 At the bottom of the player card (`data-gchart`, `gchartFill()`, `gchartHtml()`): a
 stat picked from a select (`GCSTAT`, `ll_gchart`) as his **season average after
 each game played** (`seasonAvgSeries()`, pure), each game's own number a faint dot.
-FG% and FT% are cumulative makes over attempts, not an average of nights. DNPs are
+FG% and FT% are cumulative makes over attempts, not an average of nights, and their axis stops at 100%. DNPs are
 left out. Data is `GET /api/score?log=…&n=120` (`n` added, capped at 120; default
-still 5), cached per player in `GLOG` like Last 5 games.
+still 5), cached per player in `GLOG` like Last 5 games. A **Trendline** checkbox
+(`GCTREND`, `ll_gtrend`) adds a dashed least-squares line through the game-by-game
+numbers (`fitLine()`, pure), clipped to the frame, and the caption gives its slope
+per 10 games.
 
 ### Games missed and the injury log (2026-11-18)
 
@@ -3095,9 +3098,13 @@ Who is being added and dropped in other fantasy games. `lib/trend.mjs` (pure,
 - **Yahoo** is not read: its API needs an OAuth app, and its pages may not be
   scraped. The figures are not averaged across sites: ESPN's is a percentage,
   Sleeper's a head count.
-- Page: Players' **Pickups** view (`PVIEW` `buzz`, `RATERHEAD_BUZZ`; sortable, opens
-  on 7 days), a "Pickups" line on the player card (`buzzLine()`), and a **Pickup
-  trends** row in Commissioner › Stats and scoring. `ownOf()`/`slOf()` use the same
+- Page: Players' **Pickups** view (`PVIEW` `buzz`, `RATERHEAD_BUZZ`; sortable): a
+  one-word **Trend** (`buzzTrend()`/`buzzChip()`: ESPN's 7-day change, 5+ points is
+  "Hot pickup"/"Dropping fast", 1+ "Being picked up"/"Being dropped"; else Sleeper's
+  net, 50/10), On ESPN teams, Today, This week, and "Sleeper, last day" as "+312
+  added · 20 dropped"; a plain-words note above it (`#rBuzzNote`). Opens sorted by
+  Trend. The player card's "Pickups" line (`buzzLine()`) says the same in a
+  sentence; Commissioner › Stats and scoring has a **Pickup trends** row. `ownOf()`/`slOf()` use the same
   name route as `espnPosOf()`. Information only.
 
 ## Injuries come from ESPN
