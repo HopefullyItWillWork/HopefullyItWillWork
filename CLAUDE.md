@@ -3099,14 +3099,19 @@ Who is being added and dropped in other fantasy games. `lib/trend.mjs` (pure,
 - **Yahoo** is not read: its API needs an OAuth app, and its pages may not be
   scraped. The figures are not averaged across sites: ESPN's is a percentage,
   Sleeper's a head count.
-- Page: Players' **Pickups** view (`PVIEW` `buzz`, `RATERHEAD_BUZZ`; sortable): a
-  one-word **Trend** (`buzzTrend()`/`buzzChip()`: ESPN's 7-day change, 5+ points is
-  "Hot pickup"/"Dropping fast", 1+ "Being picked up"/"Being dropped"; else Sleeper's
-  net, 50/10), On ESPN teams, Today, This week, and "Sleeper, last day" as "+312
-  added · 20 dropped" (a man on neither of Sleeper's top-200 lists reads "Quiet (outside top 200)" once Sleeper has answered); a plain-words note above it (`#rBuzzNote`). Opens sorted by
-  Trend. The player card's "Pickups" line (`buzzLine()`) says the same in a
-  sentence; Commissioner › Stats and scoring has a **Pickup trends** row. `ownOf()`/`slOf()` use the same
-  name route as `espnPosOf()`. Information only.
+- Page (2026-12-14, merged into **Trending**): the Players list's Trending view
+  carries PR7/15/30/Season/Rank **and** the pickup columns (`buzzCells()`): a one-word
+  **Trend** (`buzzTrend()`/`buzzChip()`: ESPN's 7-day change, 5+ points is "Hot
+  pickup"/"Dropping fast", 1+ "Being picked up"/"Being dropped"; else Sleeper's net,
+  50/10), On ESPN teams, Today, This week, and "Sleeper, last day" as "+312 added · 20
+  dropped" (a man on neither of Sleeper's top-200 lists reads "Quiet (outside top
+  200)" once Sleeper has answered); a plain-words note above it (`#rBuzzNote`). A
+  stored `ll_pview` of `buzz` opens Trending. Every roster table (My Team and League ›
+  Clubs, both `drawLineup()`) has the same in its Trending view, short to fit the
+  grid's tracks (`buzzLuCells()`, `BUZZH`: Trend, ESPN, Week, Sleeper net). The player
+  card's "Pickups" line (`buzzLine()`) says it in a sentence; Commissioner › Stats and
+  scoring has a **Pickup trends** row. `ownOf()`/`slOf()` use the same name route as
+  `espnPosOf()`. Information only.
 
 ## Injuries come from ESPN
 
