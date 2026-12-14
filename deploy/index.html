@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-14.9">
+<meta name="ll-build" content="2026-12-14.10">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -2222,7 +2222,7 @@ input,select,textarea{background:var(--field);border-color:var(--fieldln)}
     <div id="rDynBox" hidden></div>
     <div id="rDynBanner" hidden></div>
     <div class="lutools"><div class="toggle pvbar" role="group" aria-label="What the table shows"></div></div>
-    <p class="note" id="rBuzzNote" hidden><b>PR7, PR15, PR30, Season</b> are his player rating over those spans; <b>Rank</b> is the season. The rest is who other fantasy managers are grabbing and letting go. <b>On ESPN teams</b> is the share of ESPN fantasy teams that have him; <b>Today</b> and <b>This week</b> are how much that share moved, in points. <b>Sleeper, last day</b> counts people who added or dropped him on Sleeper in the past 24 hours; Sleeper only publishes its 200 biggest movers each way, so everyone else (stars included) reads <i>Quiet</i>. <b>Trend</b> sums it up in a word.</p>
+    <p class="note" id="rBuzzNote" hidden><b>PR7, PR15, PR30, Season</b> are his player rating over those spans; <b>Rank</b> is the season. <b>Trend</b> sums up which way other fantasy managers are moving on him. <b>ESPN %</b> is the share of ESPN fantasy teams that have him; <b>Today</b> and <b>Week</b> are how much that share moved, in points (they fill in as daily snapshots build up). <b>Sleeper 24h</b> is people who added (green) and dropped (red) him on Sleeper; Sleeper only publishes its 200 biggest movers each way, so everyone else reads <i>Quiet</i>.</p>
     <div class="scroller" id="rScroll" data-cap="1" data-pin2="1"><table id="raterTbl">
       <thead><tr>
         <th class="l" id="rRkHead">#</th><th class="l" data-k="n">Player</th><th class="l hide" data-k="t">Club</th>
@@ -11035,9 +11035,10 @@ function buzzChip(t){
 function buzzCells(name){
   const o=ownOf(name), l=slOf(name), D='&#8212;';
   const ch=v=>`<td class="zraw"${v>0?' style="color:var(--space)"':v<0?' style="color:var(--tax)"':''}>${sgn1(v)}</td>`;
-  const sl=l?`<td class="zraw" style="white-space:nowrap"><span style="color:var(--space)">+${l.a} added</span> · <span style="color:var(--tax)">${l.d} dropped</span></td>`
-    :NBAP.sl?`<td class="zraw" style="color:var(--dim);white-space:nowrap" title="${SLQUIET}">Quiet (outside top 200)</td>`:`<td class="zraw">${D}</td>`;
-  return `<td class="l">${buzzChip(buzzTrend(name))}</td><td class="zraw">${o?o.p.toFixed(0)+'%':D}</td>${ch(o?o.d1:null)}${ch(o?o.d7:null)}${sl}`;
+  const n=v=>Number(v).toLocaleString('en-US');
+  const sl=l?`<td class="zraw" style="white-space:nowrap" title="Sleeper, last 24 hours: ${n(l.a)} added, ${n(l.d)} dropped"><span style="color:var(--space)">+${n(l.a)}</span> <span style="color:var(--tax)">\u2212${n(l.d)}</span></td>`
+    :NBAP.sl?`<td class="zraw" style="color:var(--dim)" title="${SLQUIET}">Quiet</td>`:`<td class="zraw">${D}</td>`;
+  return `<td class="l" style="white-space:nowrap">${buzzChip(buzzTrend(name))}</td><td class="zraw">${o?o.p.toFixed(0)+'%':D}</td>${ch(o?o.d1:null)}${ch(o?o.d7:null)}${sl}`;
 }
 const SLQUIET='Sleeper publishes only its 200 most added and 200 most dropped players of the last 24 hours. He is on neither list, which is usual for a star everyone already has.';
 /* The same in the lineup grid's narrow tracks: one word, and Sleeper's net. */
@@ -12428,10 +12429,10 @@ const RATERHEAD_TREND='<th class="l" id="rRkHead">#</th><th class="l" data-k="n"
   +'<th data-k="tr7" title="Player rating, last 7 days">PR7</th><th data-k="tr15" title="Player rating, last 15 days">PR15</th><th data-k="tr30" title="Player rating, last 30 days">PR30</th>'
   +'<th data-k="trs" title="Player rating, this season">Season</th><th data-k="trk" title="Season rank">Rank</th>'
   +'<th class="l" data-k="btr" title="Which way he is moving: ESPN\u2019s change this week, or Sleeper\u2019s adds minus drops">Trend</th>'
-  +'<th data-k="own" title="Share of ESPN fantasy teams that have him">On ESPN teams</th>'
+  +'<th data-k="own" title="Share of ESPN fantasy teams that have him">ESPN %</th>'
   +'<th data-k="od1" title="Change in that share since yesterday, in percentage points">Today</th>'
-  +'<th data-k="od7" title="Change in that share over the last 7 days, in percentage points">This week</th>'
-  +'<th data-k="sln" title="Sleeper, last 24 hours: people who added him and people who dropped him">Sleeper, last day</th>';
+  +'<th data-k="od7" title="Change in that share over the last 7 days, in percentage points">Week</th>'
+  +'<th data-k="sln" title="Sleeper, last 24 hours: people who added him (green) and dropped him (red)">Sleeper 24h</th>';
 const RATERHEAD_NEWS='<th class="l" id="rRkHead">#</th><th class="l" data-k="n">Player</th><th class="l hide" data-k="t">Club</th><th class="hide2" data-k="g">G</th><th class="l">Injury news</th>';
 const RATERHEAD_CONTRACT='<th class="l" id="rRkHead">#</th><th class="l" data-k="n">Player</th><th class="l hide" data-k="t">Club</th><th class="hide2" data-k="g">G</th>'
   +'<th class="l" data-k="cstat">Status</th><th data-k="cs0" id="rC0"></th><th data-k="cs1" id="rC1"></th><th data-k="cs2" id="rC2"></th><th data-k="cs3" id="rC3"></th>'
