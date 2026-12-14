@@ -3103,9 +3103,8 @@ Who is being added and dropped in other fantasy games. `lib/trend.mjs` (pure,
   carries PR7/15/30/Season/Rank **and** the pickup columns (`buzzCells()`): a one-word
   **Trend** (`buzzTrend()`/`buzzChip()`: ESPN's 7-day change, 5+ points is "Hot
   pickup"/"Dropping fast", 1+ "Being picked up"/"Being dropped"; else Sleeper's net,
-  50/10), On ESPN teams, Today, This week, and "Sleeper, last day" as "+312 added · 20
-  dropped" (a man on neither of Sleeper's top-200 lists reads "Quiet (outside top
-  200)" once Sleeper has answered); a plain-words note above it (`#rBuzzNote`). A
+  50/10), ESPN %, Today, Week, and "Sleeper 24h" as "+312 −20" (counts on hover; a man on
+  neither of Sleeper's top-200 lists reads "Quiet" once Sleeper has answered); a plain-words note above it (`#rBuzzNote`). A
   stored `ll_pview` of `buzz` opens Trending. Every roster table (My Team and League ›
   Clubs, both `drawLineup()`) has the same in its Trending view, short to fit the
   grid's tracks (`buzzLuCells()`, `BUZZH`: Trend, ESPN, Week, Sleeper net). The player
