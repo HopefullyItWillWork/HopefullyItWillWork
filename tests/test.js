@@ -4619,6 +4619,35 @@ const ok = (name, cond, extra='') => { ran++; if(cond) console.log('  PASS  '+na
     CS.trades = keepTr; CS.log = keepLog; X.me = keepMe; X.activeTeam = keepAt;
   }
 
+  console.log('\n== the commissioner vetoes an accepted trade, and it is reversed ==');
+  {
+    const CS = g('S'), keepMe = X.me, keepTr = CS.trades, keepConf = ctx.confirm;
+    const [A, B, C] = g('TEAMS')();
+    const pa = CS.teams[A].r.find(p => g('contracted')(p)), pb = CS.teams[B].r.find(p => g('contracted')(p));
+    const salA = JSON.stringify(pa.y), nA = CS.teams[A].r.length, nB = CS.teams[B].r.length;
+    const tr = {ts:new Date().toISOString(), by:A, a:A, b:B, give:[pa.n], get:[pb.n], givePk:[], getPk:[], status:'accepted'};
+    CS.trades = [tr]; ctx.confirm = () => true;
+    await g('applyTrade')(tr);
+    ok('the trade moved both men', CS.teams[B].r.some(p => p.n === pa.n) && CS.teams[A].r.some(p => p.n === pb.n));
+    ok('and kept what a veto needs', tr.undo && tr.undo.a.length === 1 && tr.undo.b.length === 1);
+    X.me = A; ok('a GM cannot veto', g('canVeto')(tr) === false);
+    X.me = '__comm__'; g('drawOffers')();
+    const done = document.getElementById('tradesDone').innerHTML;
+    ok('the commissioner sees completed trades with a Veto button', /data-vetodone="0"/.test(done), done.slice(0,200));
+    X.me = B; g('drawOffers')();
+    ok('a GM does not see the completed-trades panel', document.getElementById('tradesDone').hidden === true);
+    X.me = '__comm__';
+    await g('vetoTrade')(0);
+    ok('the veto put each man back', CS.teams[A].r.some(p => p.n === pa.n) && CS.teams[B].r.some(p => p.n === pb.n)
+       && !CS.teams[B].r.some(p => p.n === pa.n));
+    ok('with his contract as it was', JSON.stringify(CS.teams[A].r.find(p => p.n === pa.n).y) === salA);
+    ok('rosters are their old sizes', CS.teams[A].r.length === nA && CS.teams[B].r.length === nB);
+    ok('the trade reads vetoed', tr.status === 'vetoed' && g('canVeto')(tr) === false);
+    const last = CS.log[0];
+    ok('the veto is logged as a public roster move', /TRADE VETOED/.test(last.detail) && g('isRosterMove')(last) && g('logSeen')(last));
+    CS.trades = keepTr; X.me = keepMe; ctx.confirm = keepConf; CS.log.splice(0, 2); ctx.__alerts.length = 0;
+  }
+
   console.log('\n== the watch list filters the offseason free agent class too ==');
   {
     const keepMe = X.me; X.me = g('TEAMS')()[0];
@@ -4639,7 +4668,7 @@ const ok = (name, cond, extra='') => { ran++; if(cond) console.log('  PASS  '+na
     X.me = T0; X.WATCH = [];
     g('drawWatchTable')();
     let h = document.getElementById('meWatch').innerHTML;
-    ok('empty: it says how to start', /Watch list/.test(h) && /Nobody yet/.test(h), h.slice(0, 120));
+    ok('empty: it says how to start', /Watch list/.test(h) && /Nobody yet/.test(h), h.slice(0, 400));
     const star = g('RATER').find(p => p.s && p.g > 40);
     X.WATCH = [g('canon')(star.n)];
     g('drawWatchTable')();

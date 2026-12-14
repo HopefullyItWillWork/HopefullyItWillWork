@@ -43,7 +43,7 @@ const ROSTERMOVE = new Set(["sign", "cut", "trade"]);
 /* Same rule as the page's isRosterMove(): offers, declines and vetoes are
    logged as 'trade' but move nobody; nominations are logged as 'sign'. */
 const isMove = (e) => e && e.ts && ROSTERMOVE.has(e.kind)
-  && !(e.kind === "trade" && !/EXECUTED|Commissioner moved/.test(e.detail || ""))
+  && !(e.kind === "trade" && !/EXECUTED|VETOED|Commissioner moved/.test(e.detail || ""))
   && !(e.kind === "sign" && (/^Nominated /.test(e.detail || "") || /may match$/.test(e.detail || "")));
 export function movesOn(log, zone, day) {
   return (log || []).filter((e) => isMove(e) && dayIn(zone, new Date(e.ts)) === day);

@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-14.1">
+<meta name="ll-build" content="2026-12-14.2">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -2356,6 +2356,7 @@ input,select,textarea{background:var(--field);border-color:var(--fieldln)}
     <p class="note" id="proposeNote"></p>
     <h2 class="sub">Open offers</h2>
     <div class="log" id="offers"></div>
+    <div class="log" id="tradesDone" hidden></div>
   </section>
 
 
@@ -4676,7 +4677,7 @@ const MOVEKINDS=['sign','cut','trade'];
    in the transaction list (2026-10-15). Kept identical to isMove() in
    lib/format.mjs, which the digests use. */
 const isRosterMove=e=>!!e&&MOVEKINDS.includes(e.kind)
-  &&!(e.kind==='trade'&&!/EXECUTED|Commissioner moved/.test(e.detail||''))
+  &&!(e.kind==='trade'&&!/EXECUTED|VETOED|Commissioner moved/.test(e.detail||''))
   &&!(e.kind==='sign'&&(/^Nominated /.test(e.detail||'')||/may match$/.test(e.detail||'')));
 const rosterMoves=log=>(log||[]).filter(isRosterMove);
 /* An offer, a decline, a withdrawal and a veto are between the two clubs in the
@@ -4687,7 +4688,7 @@ const rosterMoves=log=>(log||[]).filter(isRosterMove);
    "A / B", so entries written before this need no migration. An executed trade
    is a roster move and stays public: the rosters changed. This hides the entries
    on screen only — /api/state has no auth, like everything else here. */
-const logPrivate=e=>!!e&&e.kind==='trade'&&!/EXECUTED|Commissioner moved/.test(e.detail||'');
+const logPrivate=e=>!!e&&e.kind==='trade'&&!/EXECUTED|VETOED|Commissioner moved/.test(e.detail||'');
 function logSeen(e){
   if(!logPrivate(e)) return true;
   return !!me&&String(e.team||'').split(' / ').includes(me);
@@ -10117,6 +10118,11 @@ async function applyTrade(tr){
     rec.prot=k.prot||0; rec.roll=!!k.roll; rec.rolled=false;
     return pickName(k.y,k.from)+(k.prot?` (top ${k.prot} protected)`:'');
   }).filter(Boolean);
+  /* What a veto needs to put it all back (2026-12-14): each player's entry as it
+     was, and each pick's holder and protection before the trade. */
+  const snap=(from,names)=>names.map(n=>{ const p=S.teams[from].r.find(x=>x.n===n); return p?JSON.parse(JSON.stringify(p)):null; }).filter(Boolean);
+  const pkSnap=ks=>(ks||[]).map(k=>{ const r=pickRec(k.y,k.from)||{}; return {y:k.y,from:k.from,prot:r.prot||0,roll:!!r.roll,rolled:!!r.rolled}; });
+  tr.undo={a:snap(tr.a,tr.give),b:snap(tr.b,tr.get),pkA:pkSnap(tr.givePk),pkB:pkSnap(tr.getPk)};
   move(tr.a,tr.b,tr.give);move(tr.b,tr.a,tr.get);
   const pkA=movePicks(tr.b,tr.givePk), pkB=movePicks(tr.a,tr.getPk);
   const listA=tr.give.concat(pkA).join(', ')||'nothing';
@@ -10132,6 +10138,70 @@ function offerSide(names,picks){
   const out=(names||[]).slice().concat((picks||[]).map(k=>
     pickName(k.y,k.from)+(k.prot?` (top ${k.prot} protected${k.roll?', rolls over':''})`:'')));
   return out.length?htmlEsc(out.join(', ')):'nothing';
+}
+/* The commissioner's veto of an ACCEPTED trade (2026-12-14). Pending offers are
+   private to their clubs, so there is nothing to veto until a trade executes; an
+   executed trade is public, and the commissioner (or a deputy who is not in it)
+   may reverse it. Each player goes back as he was before the trade (tr.undo,
+   written by applyTrade; a trade from before that moves the entry back as it is
+   now), each pick back to the club that sent it with its old protection. A man
+   who has since left the receiving club, or a pick since used, is left where it
+   is and named in the log. Pure, apart from writing S: vetoTrade() commits. */
+function canVeto(tr){
+  if(!tr||tr.status!=='accepted'||!hasComm()) return false;
+  return isComm()||!(me===tr.a||me===tr.b);
+}
+function reverseTrade(tr){
+  const u=tr.undo||{}, back=[], left=[];
+  const moveBack=(from,to,names,snaps)=>names.forEach(n=>{
+    const T=S.teams[from], i=T?T.r.findIndex(p=>canon(p.n)===canon(n)):-1;
+    if(!S.teams[to]||i<0){ left.push(`${n} (no longer on ${from})`); return; }
+    const cur=T.r.splice(i,1)[0], was=(snaps||[]).find(p=>canon(p.n)===canon(n));
+    S.teams[to].r.push(was?JSON.parse(JSON.stringify(was)):unlist(cur)); back.push(`${n} to ${to}`);
+  });
+  moveBack(tr.b,tr.a,tr.give||[],u.a); moveBack(tr.a,tr.b,tr.get||[],u.b);
+  const pkBack=(holder,to,ks,snaps)=>(ks||[]).forEach(k=>{
+    const nm=pickName(k.y,k.from);
+    if(pickHolder(k.y,k.from)!==holder||pickMade(k.y,k.from)){ left.push(`${nm} (used or moved on)`); return; }
+    const rec=movePick(k.y,k.from,to); if(!rec){ left.push(nm); return; }
+    const was=(snaps||[]).find(x=>x.y===k.y&&x.from===k.from);
+    if(was){ rec.prot=was.prot; rec.roll=was.roll; rec.rolled=was.rolled; }
+    back.push(`${nm} to ${to}`);
+  });
+  pkBack(tr.b,tr.a,tr.givePk,u.pkA); pkBack(tr.a,tr.b,tr.getPk,u.pkB);
+  return {back,left};
+}
+async function vetoTrade(i){
+  const tr=(S.trades||[])[i];
+  if(!canVeto(tr)) return alert('Only the commissioner can veto a trade, and not one his own club is in.');
+  if(!confirm(`Veto this trade and reverse it?
+
+${tr.a} sent: ${offerSide(tr.give,tr.givePk)}
+${tr.b} sent: ${offerSide(tr.get,tr.getPk)}
+
+Everything goes back to the club that sent it, and it is logged.`)) return;
+  const {back,left}=reverseTrade(tr);
+  tr.status='vetoed'; tr.resolvedBy=isComm()?'Commissioner':me; tr.resolvedTs=now();
+  await commit({kind:'trade',team:`${tr.a} / ${tr.b}`,
+    detail:`TRADE VETOED by the commissioner — ${back.length?'returned '+back.join(', '):'nothing could be returned'}${left.length?'; left in place: '+left.join(', '):''}`});
+  const over=[tr.a,tr.b].filter(t=>S.teams[t]&&(headcount(t)>S.cfg.roster||committed(t)>S.cfg.tax));
+  alert(`Trade vetoed.${left.length?`
+
+Left in place: ${left.join(', ')}.`:''}${over.length?`
+
+Check ${over.join(' and ')}: over the roster limit or the hard cap now.`:''}`);
+}
+function drawDoneTrades(){
+  const box=$('tradesDone'); if(!box) return;
+  const T=(S.trades||[]).map((tr,i)=>[tr,i]).filter(([tr])=>tr.status==='accepted'||(tr.status==='vetoed'&&tr.undo!==undefined)).slice(0,20);
+  box.hidden=!hasComm(); if(!hasComm()) return;
+  box.innerHTML=`<h2 class="sub">Completed trades</h2><p class="note">An executed trade can be vetoed here: it is reversed and logged.</p>`
+    +(T.length?T.map(([tr,i])=>`<div class="offer"><div class="oh"><b>${htmlEsc(tr.a)} &#8644; ${htmlEsc(tr.b)}</b><span class="st ${tr.status}">${tr.status}</span>
+      <span class="t" style="font-family:var(--mono);font-size:var(--t1);color:var(--dim)">${tr.resolvedTs?fmt(tr.resolvedTs):''}</span></div>
+      <div class="ob"><div><b>${htmlEsc(tr.a)} sent</b>${offerSide(tr.give,tr.givePk)}</div><div><b>${htmlEsc(tr.b)} sent</b>${offerSide(tr.get,tr.getPk)}</div></div>
+      ${canVeto(tr)?`<button class="btn danger" data-vetodone="${i}">Veto and reverse</button>`:tr.status==='accepted'?'<p class="note">Your own club is in this trade, so another commissioner has to veto it.</p>':''}</div>`).join('')
+      :'<div class="empty">No executed trades.</div>');
+  box.querySelectorAll('[data-vetodone]').forEach(b=>b.onclick=()=>vetoTrade(+b.dataset.vetodone));
 }
 /* Who may see an offer: the two clubs in it, signed in as themselves. */
 const offerSeen=tr=>!!tr&&!!me&&!isComm()&&(me===tr.a||me===tr.b);
@@ -10174,6 +10244,7 @@ function drawOffers(){
     const body=`${tr.a} sends:\n  ${offerSide(tr.give,tr.givePk)}\n\n`
       +`${tr.b} sends:\n  ${offerSide(tr.get,tr.getPk)}\n\nOffered by ${tr.by}.`;
     location.href=`mailto:?subject=${encodeURIComponent(`Trade offer: ${tr.a} and ${tr.b}`)}&body=${encodeURIComponent(body)}`;});
+  drawDoneTrades();
 }
 $('propose').onclick=async()=>{
   const v=validateTrade();
@@ -13156,7 +13227,7 @@ function drawWatchTable(){
   const box=$('meWatch'); if(!box) return;
   if(offscreen('meWatch')) return;
   const mine=me&&!isComm()&&S.teams[me];
-  if(!mine){ if(box.innerHTML) box.innerHTML=''; return; }
+  if(!mine){ if(box.innerHTML) box.innerHTML=''; box.dataset.h=''; return; }   // forget the cache, or signing back in draws nothing
   const RG=ratings(), S0=SORTS.watch||{col:'rtg',desc:true};
   const rows=WATCH.map(n=>{ const v=pstat(n);
     return {n,own:ownerOf(n),pos:posShow(n)||'',g:v?v.g:null,s:v&&v.s?v.s:null,rtg:RG[canon(n)]}; });
