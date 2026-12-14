@@ -3102,7 +3102,7 @@ Who is being added and dropped in other fantasy games. `lib/trend.mjs` (pure,
   one-word **Trend** (`buzzTrend()`/`buzzChip()`: ESPN's 7-day change, 5+ points is
   "Hot pickup"/"Dropping fast", 1+ "Being picked up"/"Being dropped"; else Sleeper's
   net, 50/10), On ESPN teams, Today, This week, and "Sleeper, last day" as "+312
-  added · 20 dropped"; a plain-words note above it (`#rBuzzNote`). Opens sorted by
+  added · 20 dropped" (a man on neither of Sleeper's top-200 lists reads "Quiet (outside top 200)" once Sleeper has answered); a plain-words note above it (`#rBuzzNote`). Opens sorted by
   Trend. The player card's "Pickups" line (`buzzLine()`) says the same in a
   sentence; Commissioner › Stats and scoring has a **Pickup trends** row. `ownOf()`/`slOf()` use the same
   name route as `espnPosOf()`. Information only.
