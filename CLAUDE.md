@@ -598,7 +598,10 @@ stat picked from a select (`GCSTAT`, `ll_gchart`) as his **season average after
 each game played** (`seasonAvgSeries()`, pure), each game's own number a faint dot.
 FG% and FT% are cumulative makes over attempts, not an average of nights, and their axis stops at 100%. DNPs are
 left out. Data is `GET /api/score?log=…&n=120` (`n` added, capped at 120; default
-still 5), cached per player in `GLOG` like Last 5 games.
+still 5), cached per player in `GLOG` like Last 5 games. A **Trendline** checkbox
+(`GCTREND`, `ll_gtrend`) adds a dashed least-squares line through the game-by-game
+numbers (`fitLine()`, pure), clipped to the frame, and the caption gives its slope
+per 10 games.
 
 ### Games missed and the injury log (2026-11-18)
 
