@@ -3107,6 +3107,16 @@ Tests: `tests/nba.test.js`.
   `canon()` (`cmpHas()`).
 - **Contract view has a sortable PR column** (`data-k="tot"`), following the punts.
 
+## Sorting My Team by a column (2026-12-15)
+
+The lineup table's headings sort (`data-lusk`, `.lusk`): GP/MIN, the nine, PR; on
+Ratings the z-scores, on Trending PR7/15/30/Season/Rank, on Contract the four
+seasons, years and year acquired. **Starters, bench and IR each sort on their own**
+and nobody crosses sections; a starter keeps his slot chip, empty slots last. Click:
+best first (fewest TO, best rank), then flipped, then slot order. `LUSORT = {m, k,
+d}` (`ll_lusort`), ignored in another view; `luSortNext()`/`luSortBy()` are pure;
+`sval()` in `drawLineup()` reads the same numbers the row shows.
+
 ## Stat filters on the Players list (2026-12-15)
 
 `#rSF`, under the punt bar: pick a stat, "at least" or "at most" and a value; each
