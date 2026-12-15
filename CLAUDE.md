@@ -3095,8 +3095,9 @@ Tests: `tests/nba.test.js`.
   missed, each category's number and z-score (best of the group outlined), PR and
   rank (and the nine-category ones when punting), salary, injury. Players can be
   added by name in the dialog.
-  The list's button reads **+ Compare** (amber outline) and an empty tray shows a
-  hint. **The player card has the same** (`[data-cardcmp]`, `cardCmpHtml()`,
+  The list's button is a small amber-outlined **+** (a wider "+ Compare" widened the
+  table and was reverted); the rank head reads "+ Compare" over the # on one line (`.cmph`, set in
+  `drawDynBox()`), and an empty tray shows a hint. **The player card has the same** (`[data-cardcmp]`, `cardCmpHtml()`,
   `drawCardCmp()`): Add to compare, and Compare N players once two are picked,
   which closes the card and opens the table. Picks match through `canon()`
   (`cmpHas()`), so the card's spelling and the list's are one player.

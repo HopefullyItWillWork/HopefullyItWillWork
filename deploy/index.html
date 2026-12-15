@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-15.2">
+<meta name="ll-build" content="2026-12-15.3">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -828,14 +828,15 @@ color:#fff;font:700 var(--t1)/17px var(--body);text-align:center;vertical-align:
 .rkd.up{color:var(--space,#55A67A)}.rkd.dn{color:var(--tax,#C9553F)}.rkd.eq{color:var(--dim)}
 td.punted{opacity:.45}
 .wasp{display:block;font-family:var(--mono);font-size:var(--t1);color:var(--dim);font-weight:400}
-button.cmpadd{background:var(--panel);color:var(--amber);border:1.5px solid var(--amber);border-radius:var(--r-s);height:22px;
-  padding:0 7px;margin-right:6px;cursor:pointer;font-size:var(--t1);font-weight:600;line-height:19px;vertical-align:middle;white-space:nowrap}
+button.cmpadd{background:var(--panel);color:var(--amber);border:1.5px solid var(--amber);border-radius:var(--r-s);width:20px;height:20px;
+  padding:0;margin-right:5px;cursor:pointer;font-size:var(--t2);font-weight:700;line-height:17px;vertical-align:middle}
+#rRkHead .cmph{display:block;white-space:nowrap;font-size:var(--t1);color:var(--amber);text-transform:none;letter-spacing:0;font-weight:600}
 button.cmpadd:hover{background:var(--amber);color:var(--ink)}
 .cmphint{font-size:var(--t1);color:var(--dim);margin:4px 0}
 .cardcmp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
-button.cmpadd::before{content:"+ Compare"}
+button.cmpadd::before{content:"+"}
 button.cmpadd.on{background:var(--amber);color:var(--ink)}
-button.cmpadd.on::before{content:"\2713  Compare"}
+button.cmpadd.on::before{content:"\2713"}
 .cmptray{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0;padding:8px 10px;
   background:var(--panel2);border-radius:var(--r-l)}
 .cmptray .chip{display:inline-flex;align-items:center;gap:4px;background:var(--soft);color:var(--chalk);
@@ -12324,7 +12325,9 @@ function drawDynBox(R){
   box.hidden=!on; ban.hidden=!on;
   if(tog) tog.classList.toggle('on',on);
   if(scr) scr.classList.toggle('dynwrap',on);
-  const head=$('rRkHead'); if(head) head.textContent=on?'DYN#':'#';
+  /* The rank column's head names the + under it (2026-12-15): "+ compare" over the #. */
+  const head=$('rRkHead'), hh=`<span class="cmph" title="Press + beside players to compare them side by side">+ Compare</span>${on?'DYN#':'#'}`;
+  if(head&&head.innerHTML!==hh) head.innerHTML=hh;
   if(!on){ box.innerHTML=''; box.removeAttribute('data-built'); return; }
   const hasMp=raterHasMin();
   /* ---- build the panel ONCE ----
@@ -12695,7 +12698,7 @@ function cmpToggle(n){
 function drawCmpTray(){
   const box=$('rCmpTray'); if(!box) return;
   box.hidden=false;
-  const html=!CMP.length?'<p class="cmphint">Press <b>+ Compare</b> beside players to see them side by side.</p>':`<span class="plbl">Compare</span>`+CMP.map(n=>`<span class="chip">${htmlEsc(n)}<button type="button" data-cmprm="${htmlEsc(n)}" aria-label="Remove ${htmlEsc(n)}">&times;</button></span>`).join('')
+  const html=!CMP.length?'<p class="cmphint">Press <b>+</b> beside players to see them side by side.</p>':`<span class="plbl">Compare</span>`+CMP.map(n=>`<span class="chip">${htmlEsc(n)}<button type="button" data-cmprm="${htmlEsc(n)}" aria-label="Remove ${htmlEsc(n)}">&times;</button></span>`).join('')
     +`<button type="button" class="btn" data-cmpopen="1"${CMP.length<2?' disabled title="Pick at least two"':''}>Compare ${CMP.length}</button>`
     +`<button type="button" class="btn ghost" data-cmpclear="1">Clear</button>`;
   if(box.innerHTML!==html) box.innerHTML=html;
