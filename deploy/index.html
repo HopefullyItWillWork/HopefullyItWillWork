@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-15.5">
+<meta name="ll-build" content="2026-12-15.7">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -643,6 +643,20 @@ border-radius:var(--r-l);box-shadow:0 6px 20px rgba(0,0,0,.3);opacity:0;pointer-
 .hbig .hof{font-size:var(--t3);color:var(--steel);font-weight:600}
 .hbig .up{font-size:var(--t3);color:var(--space)} .hbig .down{font-size:var(--t3);color:var(--tax)}
 .hsmall{font-size:var(--t2);color:var(--steel)}
+/* Tonight so far on Home (2026-12-15): the signed-in club's totals while games are on. */
+.htn{background:var(--panel);border:2px solid var(--amber);border-radius:var(--r-l);padding:14px 16px;margin:0 0 18px;display:flex;flex-direction:column;gap:12px}
+.htn h2{margin:0;font-size:var(--t4)}
+.htnhd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.htnhd .hsmall{font-size:var(--t1)}
+.htnfacts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.htnfact{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;min-width:0}
+.htnfact b{display:block;font:600 var(--t5)/1.15 var(--mono)}
+.htncats{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
+.htncat{background:var(--panel2);border-radius:var(--r);padding:8px 10px;min-width:0}
+.htncat b{display:block;font:600 var(--t3)/1.3 var(--mono);white-space:nowrap}
+.htncat .mv{font-size:var(--t1);font-weight:600}
+.htn .pjlab{margin:0}
+@media (max-width:640px){.htn{padding:12px}.htnfacts{gap:8px}.htnfact{padding:8px 10px}.htnfact b{font-size:var(--t4)}.htncats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .homegrid{display:flex;flex-wrap:wrap;gap:24px;margin-top:8px}
 .homecol{flex:999 1 560px;min-width:0}
 .homecol.narrow{flex:1 1 320px}
@@ -824,6 +838,15 @@ color:#fff;font:700 var(--t1)/17px var(--body);text-align:center;vertical-align:
   font-family:var(--body);font-size:var(--t1);cursor:pointer}
 .puntbar button.pc[aria-pressed=true]{background:var(--tax,#C9553F);color:#fff;text-decoration:line-through;font-weight:600}
 .puntbar .pnote{flex-basis:100%;font-size:var(--t1);color:var(--dim)}
+.sfbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.sfbar .plbl{font-size:var(--t2);color:var(--steel);margin-right:2px}
+.sfbar select,.sfbar input{width:auto;font-size:var(--t2);padding:5px 8px}
+.sfbar input{width:80px;font-family:var(--mono)}
+.sfbar .pnote{flex-basis:100%;font-size:var(--t1);color:var(--dim)}
+.sfchip{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--amber);color:var(--chalk);
+  border-radius:var(--r-s);padding:3px 4px 3px 9px;font-size:var(--t1);font-family:var(--body);margin-right:4px}
+.sfchip b{font-family:var(--mono)}
+.sfchip button{background:none;border:0;color:var(--dim);cursor:pointer;font-size:var(--t2);padding:0 4px;line-height:1}
 .rkd{display:block;font-family:var(--mono);font-size:var(--t1);line-height:1.1}
 .rkd::after{content:attr(data-d)}
 .rkd.up{color:var(--space,#55A67A)}.rkd.dn{color:var(--tax,#C9553F)}.rkd.eq{color:var(--dim)}
@@ -1815,6 +1838,7 @@ input,select,textarea{background:var(--field);border-color:var(--fieldln)}
          phone the right column stacks underneath. -->
     <div class="homegrid hometop">
       <div class="homecol">
+    <div id="homeTonight"></div>
     <div id="homeSnap"></div>
     <div id="homeTape"></div>
     <div id="homeAwards"></div>
@@ -2277,6 +2301,17 @@ input,select,textarea{background:var(--field);border-color:var(--fieldln)}
     <!-- Punting (2026-12-15): re-rank on the categories left, with each man's
          move from the nine-category rank. And the compare tray. -->
     <div class="puntbar" id="rPunt"></div>
+    <!-- Stat filters (2026-12-15): keep only players over or under a number,
+         e.g. PTS at least 12 and FG% at least 50. Filters what is shown only. -->
+    <form class="sfbar" id="rSF" autocomplete="off">
+      <span class="plbl">Filter</span>
+      <span id="rSFChips"></span>
+      <select id="rSFk" aria-label="Stat"></select>
+      <select id="rSFop" aria-label="At least or at most"><option value="ge">at least</option><option value="le">at most</option></select>
+      <input id="rSFv" type="number" step="any" inputmode="decimal" placeholder="12" aria-label="Value">
+      <button type="submit" class="btn ghost">Add</button>
+      <span class="pnote" id="rSFnote"></span>
+    </form>
     <div class="lutools"><div class="toggle pvbar" role="group" aria-label="What the table shows"></div>
       <span class="cmptogwrap"><button type="button" class="cmptog" id="rCmpTog" aria-pressed="false" title="Tick players to see them side by side">Compare</button></span></div>
     <p class="note" id="rBuzzNote" hidden><b>PR7, PR15, PR30, Season</b> are his player rating over those spans; <b>Rank</b> is the season. <b>Trend</b> sums up which way other fantasy managers are moving on him. <b>ESPN %</b> is the share of ESPN fantasy teams that have him; <b>Today</b> and <b>Week</b> are how much that share moved, in points (they fill in as daily snapshots build up). <b>Sleeper 24h</b> is people who added (green) and dropped (red) him on Sleeper; Sleeper only publishes its 200 biggest movers each way, so everyone else reads <i>Quiet</i>.</p>
@@ -12582,7 +12617,8 @@ function drawRater(){
   const who=n=>!tf||(tf==='FA'?isFreeAgent(n):tf==='@mine'?heldBy(n)===meTeam()
     :tf==='@watch'?isWatched(n):tf==='@edited'?hasProj(n):heldBy(n)===tf);
   let rows=all.filter(p=>(!q||p.n.toLowerCase().includes(q))&&who(p.n)
-    &&(!pf||(p.p||'').includes(pf)));
+    &&(!pf||(p.p||'').includes(pf))&&sfPass(p,basis));
+  drawSFBar(basis);
   let S0=SORTS.rater||{col:'tot',desc:true};
   const mval=n=>{ const x=missedOf(n); return x?x.m:null; };
   const TRC={tr7:'d7',tr15:'d15',tr30:'d30',trs:'szn'};
@@ -12674,6 +12710,58 @@ function drawRater(){
   sortable('raterTbl','rater','tot',true);
 }
 redraw.rater=drawRater;
+/* ---- stat filters (2026-12-15) ----
+   Keep only players at least / at most a number in a stat: "PTS at least 12 and
+   FG% at least 50". All of them must hold. Numbers are in the units the table
+   shows: per game, or season totals on the Totals basis; FG% and FT% in percent.
+   Like search and position, they filter what is shown and never re-rate the
+   field. A player with no line in the period fails every filter. Remembered per
+   browser (ll_sfilt). */
+const RSFKEYS=[['PTS','PTS'],['REB','REB'],['AST','AST'],['P3','3P'],['STL','STL'],['BLK','BLK'],['TO','TO'],
+  ['FG','FG%'],['FT','FT%'],['FGA','FGA'],['FTA','FTA'],['MP','MIN'],['G','Games'],['PR','PR']];
+const SFLBL=Object.fromEntries(RSFKEYS);
+var SFILT=(()=>{ try{ const v=JSON.parse(localStorage.getItem('ll_sfilt')||'[]');
+  return Array.isArray(v)?v.filter(f=>f&&SFLBL[f.k]&&(f.op==='ge'||f.op==='le')&&isFinite(+f.v)).map(f=>({k:f.k,op:f.op,v:+f.v})):[]; }catch(e){ return []; } })();
+/* The number a filter reads, in the units the table shows, or null. Pure. */
+function sfVal(p,k,basis){
+  if(!p) return null;
+  if(k==='G') return p.g==null?null:+p.g;
+  if(k==='PR') return p.tot==null?null:p.tot;
+  if(!p.s) return null;
+  if(k==='FG'||k==='FT'){ const pr=raterPair(p,k,basis); return pr&&pr[1]>0?pr[0]/pr[1]*100:null; }
+  if(k==='FGA'||k==='FTA'||k==='MP'){ const v=p.s[k]; return v==null?null:(+v)*(k==='MP'?1:rScale(p,basis)); }
+  return raterVal(p,k,basis);
+}
+function sfPass(p,basis,list){
+  const L=list||SFILT;
+  return L.every(f=>{ const v=sfVal(p,f.k,basis); return v!=null&&(f.op==='ge'?v>=f.v-1e-9:v<=f.v+1e-9); });
+}
+function setSFilt(list){
+  SFILT=list.slice(0,12);
+  try{ localStorage.setItem('ll_sfilt',JSON.stringify(SFILT)); }catch(e){}
+  drawRater();
+}
+function drawSFBar(basis){
+  const ks=$('rSFk'); if(!ks) return;
+  if(!ks.options.length) ks.innerHTML=RSFKEYS.map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
+  const unit=k=>k==='FG'||k==='FT'?'%':'';
+  const h=SFILT.map((f,i)=>`<span class="sfchip">${SFLBL[f.k]} ${f.op==='ge'?'\u2265':'\u2264'} <b>${+f.v}${unit(f.k)}</b><button type="button" data-sfx="${i}" aria-label="Remove ${SFLBL[f.k]} filter">\u00d7</button></span>`).join('')
+    +(SFILT.length>1?`<button type="button" class="btn ghost" data-sfx="all">Clear</button>`:'');
+  if($('rSFChips').innerHTML!==h) $('rSFChips').innerHTML=h;
+  const n=`Numbers are ${basis==='tot'?'season totals in the stats period':'per game in the stats period'}; FG% and FT% in percent (50 means 50%). MIN is per game.`;
+  if($('rSFnote').textContent!==n) $('rSFnote').textContent=n;
+}
+if($('rSF')) $('rSF').addEventListener('submit',e=>{ e.preventDefault();
+  const k=$('rSFk').value, op=$('rSFop').value, raw=String($('rSFv').value).trim(), v=parseFloat(raw);
+  if(!SFLBL[k]||raw===''||!isFinite(v)){ $('rSFv').focus(); return; }
+  setSFilt(SFILT.filter(f=>!(f.k===k&&f.op===op)).concat({k,op,v}));
+  $('rSFv').value='';
+});
+document.addEventListener('click',e=>{
+  const b=e.target&&e.target.closest?e.target.closest('[data-sfx]'):null; if(!b) return;
+  const i=b.dataset.sfx;
+  setSFilt(i==='all'?[]:SFILT.filter((_,j)=>j!==+i));
+});
 /* ---- the punt bar ----
    Nine chips; a pressed one is left out of every z-score, so the field is re-rated
    on what is left (raterOpts()). Hidden while the old dynamic rater is on, which
@@ -13013,6 +13101,7 @@ function feedMoves(moves){
 function drawHome(){
   if(!$('homeSnap')) return;
   drawAwards();
+  drawHomeTonight();
   const T=me&&!isComm()&&S.teams[me]?me:null;
   const cards=[];
   if(T){
@@ -13079,6 +13168,52 @@ function drawHome(){
   drawHomeLive();
   drawHomeChat();
   drawHomeBest();
+}
+/* ================= TONIGHT SO FAR ON HOME (2026-12-15) =================
+   The signed-in GM's club only, and only while tonight's games are on
+   (liveWanted(): from just before the first tip until every game is final).
+   Club totals only, no player lines (league request): roto points and place with
+   tonight added, games in, and the nine categories, each with the place it moves
+   to in that category's season table. FG% and FT% are shown as rates alone here,
+   a deliberate exception to the volume rule: this is a glance card, and the
+   Tonight view on My Team has the makes and attempts. Facts only. */
+const HTNCATS=[['FG%','FG%'],['FT%','FT%'],['P3','3P'],['REB','REB'],['AST','AST'],['STL','STL'],['BLK','BLK'],['TO','TO'],['PTS','PTS']];
+function tonightHome(T){
+  const lt=liveTotals(); if(!T||!lt||!lt[T]||!liveWanted()) return null;
+  const by=rows=>Object.fromEntries(rows.map(r=>[r.club,r]));
+  const b4=standingsFor(SCORE.days||{}), af=standingsFor({...(SCORE.days||{}),[LIVENOW.day]:lt});
+  const B=by(b4), A=by(af); if(!A[T]||!B[T]) return null;
+  const catRank=(rows,c,k)=>1+rows.filter(r=>r.cat[k]>c.cat[k]).length;
+  const t=lt[T], st=SLOTIDS.map(id=>lineupOf(T,LIVENOW.day).s[id]).filter(Boolean);
+  let playing=0, toCome=0;
+  st.forEach(nm=>{ const g=nowGame(nm); if(g&&g.state==='in') playing++; else if(g?g.state==='pre':tipOf(nm)) toCome++; });
+  const cats=HTNCATS.map(([k,lab])=>{
+    const v=k==='FG%'?pctText(t.FGA?t.FG/t.FGA:null):k==='FT%'?pctText(t.FTA?t.FT/t.FTA:null):String(t[k]||0);
+    const r0=catRank(b4,B[T],k), r1=catRank(af,A[T],k);
+    return {lab,v,r1,mv:r1<r0?1:r1>r0?-1:0}; });
+  return {pts:A[T].pts-B[T].pts, pts0:B[T].pts, pts1:A[T].pts, rank:A[T].rank, rank0:B[T].rank,
+    gp:t.GP||0, playing, toCome, cats, at:liveStamp()};
+}
+function drawHomeTonight(){
+  const box=$('homeTonight'); if(!box) return;
+  const T=me&&!isComm()&&S.teams[me]?me:null, d=tonightHome(T);
+  let h='';
+  if(d){
+    const fx=v=>v%1?v.toFixed(1):String(v), cls=v=>v>0?'up':v<0?'down':'';
+    const fact=(lab,big,sub,c)=>`<div class="htnfact"><div class="pjlab">${lab}</div><b class="${c||''}">${big}</b><div class="hsmall">${sub}</div></div>`;
+    const bits=[d.playing?`${d.playing} playing`:'',d.toCome?`${d.toCome} to come`:''].filter(Boolean).join(' \u00b7 ')||'your games are done';
+    h=`<section class="htn" aria-label="Tonight so far"><div class="htnhd"><h2>Tonight so far</h2><span class="livetag">live</span>
+      <span class="hsmall">${htmlEsc(T)}${d.at?` \u00b7 updated ${htmlEsc(d.at)}`:''}</span></div>
+      <div class="htnfacts">${fact('Roto tonight',sgn(d.pts),`${fx(d.pts0)} \u2192 ${fx(d.pts1)}`,cls(d.pts))
+        +fact('Place',ordinal(d.rank),d.rank===d.rank0?'same as at tip':`was ${ordinal(d.rank0)} at tip`,cls(d.rank0-d.rank))
+        +fact('Games tonight',`${d.gp} in`,bits)}</div>
+      <div><div class="pjlab" style="margin-bottom:8px">Your totals tonight</div>
+      <div class="htncats">${d.cats.map(c=>`<div class="htncat"><div class="pjlab">${c.lab}</div><b>${c.v}</b>${
+        c.mv?`<span class="mv ${c.mv>0?'up':'down'}">${c.mv>0?'\u25B2':'\u25BC'} ${ordinal(c.r1)}</span>`:''}</div>`).join('')}</div></div>
+      <p class="hsmall" style="margin:0">\u25B2\u25BC is a place gained or lost in that category's season standings with tonight added.</p></section>`;
+  }
+  /* Rewritten only when it changed, like the tape: the poll redraws Home. */
+  if(box.dataset.h!==h){ box.dataset.h=h; box.innerHTML=h; }
 }
 /* Who is around (presence from the poll, seen in the last five minutes) and
    the latest thing anybody did — lineup changes included, which the moves list
