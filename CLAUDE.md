@@ -3093,13 +3093,13 @@ Tests: `tests/nba.test.js`.
   view toggle (`#rCmpTog`, `CMPON`, `setCmpOn()`): off, the table is exactly as it was
   (no control in it: a + on every row widened the rank column 40 → 74px and pushed PR
   off the edge, 2026-12-15); on, each rank carries a tick box (`button.cmpadd[data-cmp]`)
-  and the tray (`#rCmpTray`, after the table, sticky to the bottom, above the tab bar on a
-  phone) lists the picks with Compare N, Clear and Done. The tray stays while anyone is
+  and the tray (`#rCmpTray`, above the table, league request) lists the picks, the
+  **Quick add** buttons and Compare N, Clear and Done. The tray stays while anyone is
   picked. `#dlgCmp` (`drawCmp()`): the players side by side on the same period, basis and
   punts — club, position, games, missed, each category's number and z-score (best of the
   group outlined), PR and rank (and the nine-category ones when punting), salary,
-  injury; full screen on a phone. Add by name, or **Quick add** (`drawCmpQuick()`,
-  `cmpQuick()`): Top 5 of the list (`RATERLAST`, the list as filtered and sorted), My
+  injury; full screen on a phone, where players are added by name. **Quick add** lives in
+  the tray, not the window (`cmpQuickHtml()`, `cmpQuick()`): Top 5 of the list (`RATERLAST`, the list as filtered and sorted), My
   starters (My team when no lineup), My watch list. Mockups of the options:
   claude.ai/artifact/UVYC88akvan7PRFtaDL45Q (A, the switch, was chosen).
   **The player card has Add to compare** (`[data-cardcmp]`, `cardCmpHtml()`,
