@@ -3128,6 +3128,21 @@ correction form's). Values follow the stats period and **Per game / Totals**
 percent (50 = 50%). A man with no line fails every filter. **It filters only**: the
 field is still rated as a whole, like search and club.
 
+## Holiday looks (2026-12-15)
+
+By league date (`holidayKind()`, `holidayApply()`, checked every minute), every theme,
+all `pointer-events:none` and clear of the controls:
+
+- **Christmas, Dec 24-25** (`html.xmas`): twinkling lights hanging from the masthead
+  (`.xlights`), a Santa hat on the mark (`.xhat`), "Merry Christmas" (`.xchip`, not on
+  a phone), light snow (`#xsnow`).
+- **New Year, Dec 31-Jan 1** (`html.ny`): gold, silver and midnight bunting in the same
+  strip, a party hat, "Happy New Year <year>" (`nyYear()`: Dec 31 names the year to
+  come), sparse confetti and a small firework near the top every few seconds.
+
+Snow, confetti and fireworks are off under reduced motion. Preview in the console:
+`holidayApply('xmas')`, `holidayApply('ny')`, `holidayApply(false)` to clear.
+
 ## Tonight so far on Home (2026-12-15)
 
 `#homeTonight`, at the top of Home's left column, `drawHomeTonight()` (called from
