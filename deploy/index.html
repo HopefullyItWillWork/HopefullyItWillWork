@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-15.8">
+<meta name="ll-build" content="2026-12-15.9">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -15974,6 +15974,97 @@ async function checkVersion(){
   }catch(e){}
 }
 if($('updGo')) $('updGo').onclick=()=>location.reload();
+/* Holiday treat (2026-12-15): on Dec 24 and Jan 1, the first time that day that one
+   club opens the page in a browser, a box of candy pours a pile onto the screen for
+   30 seconds. It sits over the page and takes no clicks; then it fades away. */
+function treatFor(){
+  try{
+    if(!REALDOM||!me) return false;
+    const c='A. Daman';
+    if(me!==c&&me!==renamedTo(c)) return false;
+    const d=dayKey();
+    if(!['12-24','01-01'].includes(d.slice(5))) return false;
+    const k='ll_tr_'+d; if(localStorage.getItem(k)) return false;
+    localStorage.setItem(k,'1'); return true;
+  }catch(e){ return false; }
+}
+function treatRun(){
+  if(document.getElementById('treatCv')) return;
+  const dpr=Math.min(2,window.devicePixelRatio||1), W=innerWidth, H=innerHeight;
+  const cv=document.createElement('canvas'); cv.id='treatCv';
+  cv.width=W*dpr; cv.height=H*dpr;
+  cv.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;z-index:2147483000;pointer-events:none;transition:opacity 1.2s';
+  document.body.appendChild(cv);
+  const x=cv.getContext('2d'); x.scale(dpr,dpr);
+  const pile=document.createElement('canvas'); pile.width=cv.width; pile.height=cv.height;
+  const px=pile.getContext('2d'); px.scale(dpr,dpr);
+  const S=Math.max(.6,Math.min(1.25,W/1100));
+  const CW=26*S, CH=19*S, BIN=CW*.45, NB=Math.ceil(W/BIN)+1, hts=new Float32Array(NB);
+  const COL=[['#F47A1F','#FFB070','#B4500E'],['#F47A1F','#FFB070','#B4500E'],['#F6D21E','#FFF1A0','#B99A0C'],['#4B2420','#8A5A52','#2A120F']];
+  const candy=(g,cx,cy,r,c)=>{
+    g.save(); g.translate(cx,cy); g.rotate(r);
+    const gr=g.createRadialGradient(-CW*.18,-CH*.22,1,0,0,CW*.6);
+    gr.addColorStop(0,c[1]); gr.addColorStop(.45,c[0]); gr.addColorStop(1,c[2]);
+    g.fillStyle=gr; g.beginPath(); g.ellipse(0,0,CW/2,CH/2,0,0,Math.PI*2); g.fill();
+    g.fillStyle='rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(-CW*.16,-CH*.2,CW*.13,CH*.08,-.4,0,Math.PI*2); g.fill();
+    g.restore(); };
+  /* The box: an orange carton with a brown band and its own plain label. */
+  const BW=Math.min(W*.42,460*S), BH=BW*.62;
+  const box=(g)=>{
+    g.fillStyle='#F26A0E'; g.strokeStyle='#5A2A12'; g.lineWidth=3;
+    g.beginPath(); g.roundRect?g.roundRect(-BW/2,-BH/2,BW,BH,8):g.rect(-BW/2,-BH/2,BW,BH); g.fill(); g.stroke();
+    g.fillStyle='#4B2420'; g.fillRect(-BW/2+3,-BH*.16,BW-6,BH*.34);
+    g.textAlign='center'; g.textBaseline='middle';
+    g.fillStyle='#FFE6C2'; g.font=`700 ${BH*.09}px Arial, sans-serif`; g.fillText('PEANUT BUTTER CANDY',0,-BH*.32);
+    g.fillStyle='#F6D21E'; g.font=`900 ${BH*.24}px Arial Black, Arial, sans-serif`; g.fillText('PIECES',0,BH*.01);
+    [['#F6D21E',-1.5],['#F47A1F',-.5],['#4B2420',.5],['#F47A1F',1.5]].forEach(([c,i])=>{
+      g.fillStyle=c; g.beginPath(); g.ellipse(i*BH*.2,BH*.33,BH*.08,BH*.06,0,0,Math.PI*2); g.fill(); });
+  };
+  const reduce=matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const N=Math.round(Math.min(900,(W*H)/1400));
+  const land=(cx,c,r)=>{                     // settle into the pile, sliding downhill
+    let b=Math.max(0,Math.min(NB-1,Math.round(cx/BIN)));
+    for(let i=0;i<40;i++){ const l=b>0?hts[b-1]:1e9, rr=b<NB-1?hts[b+1]:1e9;
+      if(l<hts[b]-CH*.5&&l<=rr) b--; else if(rr<hts[b]-CH*.5) b++; else break; }
+    const y=H-hts[b]-CH*.45;
+    candy(px,b*BIN+(Math.random()-.5)*BIN,y,r,c);
+    hts[b]+=CH*.42; if(b>0) hts[b-1]+=CH*.16; if(b<NB-1) hts[b+1]+=CH*.16;
+  };
+  const pick=()=>COL[Math.floor(Math.random()*COL.length)];
+  const end=()=>{ cv.style.opacity='0'; setTimeout(()=>cv.remove(),1300); };
+  if(reduce){
+    for(let i=0;i<N;i++) land(W*.5+(Math.random()-.5)*W*.7*Math.random(),pick(),Math.random()*6);
+    x.drawImage(pile,0,0,W,H); setTimeout(end,30000); return;
+  }
+  const bx0=W*.5, by0=H*.24, falling=[]; let spawned=0, t0=performance.now();
+  const frame=now=>{
+    const t=(now-t0)/1000;
+    let ang=0, bx=bx0, by=by0, ba=1;
+    if(t<.7){ by=-BH+(by0+BH)*(1-Math.pow(1-t/.7,3)); }          // drops in
+    else if(t<1.4) ang=-(Math.PI*.72)*((t-.7)/.7);                  // tips over
+    else ang=-Math.PI*.72+Math.sin(t*9)*.04;                        // shaking out
+    if(t>8) ba=Math.max(0,1-(t-8)/.8);
+    const mx=bx+Math.cos(ang-Math.PI/2)*BH*.5, my=by+Math.sin(ang-Math.PI/2)*BH*.5;   // the opening
+    if(t>1.2&&t<7.5){ const want=Math.min(N,Math.round(N*((t-1.2)/5.6))); 
+      while(spawned<want){ spawned++; falling.push({x:mx+(Math.random()-.5)*BW*.5,y:my,vx:-60-Math.random()*160+(Math.random()-.5)*120,vy:-40+Math.random()*80,r:Math.random()*6,vr:(Math.random()-.5)*8,c:pick()}); } }
+    const dt=1/60;
+    for(let i=falling.length-1;i>=0;i--){ const f=falling[i];
+      f.vy+=1400*dt; f.x+=f.vx*dt; f.y+=f.vy*dt; f.r+=f.vr*dt;
+      if(f.x<CW/2){ f.x=CW/2; f.vx=Math.abs(f.vx)*.4; } if(f.x>W-CW/2){ f.x=W-CW/2; f.vx=-Math.abs(f.vx)*.4; }
+      const b=Math.max(0,Math.min(NB-1,Math.round(f.x/BIN)));
+      if(f.y>=H-hts[b]-CH*.45){ land(f.x,f.c,f.r); falling.splice(i,1); } }
+    x.clearRect(0,0,W,H); x.drawImage(pile,0,0,W,H);
+    falling.forEach(f=>candy(x,f.x,f.y,f.r,f.c));
+    if(ba>0){ x.save(); x.globalAlpha=ba; x.translate(bx,by); x.rotate(ang); box(x); x.restore(); }
+    if(t<9||falling.length) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  setTimeout(end,31500);
+}
+function treatCheck(){ if(treatFor()) treatRun(); }
+setTimeout(treatCheck,2500);
+setInterval(treatCheck,60000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) treatCheck(); });
 setTimeout(checkVersion,20000);
 setInterval(checkVersion,15*60000);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkVersion(); });
