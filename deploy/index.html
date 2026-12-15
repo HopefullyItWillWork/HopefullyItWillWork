@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-14.10">
+<meta name="ll-build" content="2026-12-15.1">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -816,6 +816,43 @@ color:#fff;font:700 var(--t1)/17px var(--body);text-align:center;vertical-align:
 /* The global input{width:100%} makes a flex-item checkbox eat the row — the same
    fault the MLE tick shipped with. */
 .dyncats input,.dyntog input{width:auto;flex:none;margin:0}
+/* Punting and the compare tray (2026-12-15). */
+.puntbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.puntbar .plbl{font-size:var(--t2);color:var(--steel);margin-right:2px}
+.puntbar button.pc{background:var(--soft);color:var(--softtx);border:0;border-radius:var(--r-s);padding:5px 9px;
+  font-family:var(--body);font-size:var(--t1);cursor:pointer}
+.puntbar button.pc[aria-pressed=true]{background:var(--tax,#C9553F);color:#fff;text-decoration:line-through;font-weight:600}
+.puntbar .pnote{flex-basis:100%;font-size:var(--t1);color:var(--dim)}
+.rkd{display:block;font-family:var(--mono);font-size:var(--t1);line-height:1.1}
+.rkd::after{content:attr(data-d)}
+.rkd.up{color:var(--space,#55A67A)}.rkd.dn{color:var(--tax,#C9553F)}.rkd.eq{color:var(--dim)}
+td.punted{opacity:.45}
+.wasp{display:block;font-family:var(--mono);font-size:var(--t1);color:var(--dim);font-weight:400}
+button.cmpadd{background:var(--soft);color:var(--softtx);border:0;border-radius:var(--r-s);width:20px;height:20px;
+  padding:0;margin-right:5px;cursor:pointer;font-size:var(--t2);line-height:20px;vertical-align:middle}
+button.cmpadd::before{content:"+"}
+button.cmpadd.on{background:var(--amber);color:var(--ink)}
+button.cmpadd.on::before{content:"\2713"}
+.cmptray{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0;padding:8px 10px;
+  background:var(--panel2);border-radius:var(--r-l)}
+.cmptray .chip{display:inline-flex;align-items:center;gap:4px;background:var(--soft);color:var(--chalk);
+  border-radius:var(--r-s);padding:3px 4px 3px 8px;font-size:var(--t1)}
+.cmptray .chip button{background:none;border:0;color:var(--dim);cursor:pointer;padding:0 4px}
+#dlgCmp{max-width:min(1100px,96vw);width:96%}
+#dlgCmp .dlg{position:relative;display:flex;flex-direction:column;max-height:88dvh}
+#cmpBody{flex:1 1 auto;min-height:0;overflow:auto}
+.cmpadd-row{display:flex;gap:6px;align-items:center;margin:6px 0 10px;max-width:520px}
+.cmpadd-row input{flex:1 1 auto}
+table.cmptbl{border-collapse:collapse;width:100%}
+table.cmptbl th,table.cmptbl td{padding:6px 10px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+table.cmptbl th:first-child,table.cmptbl td:first-child{text-align:left;position:sticky;left:0;background:var(--panel);z-index:1;
+  color:var(--steel);font-size:var(--t1);text-transform:uppercase;letter-spacing:.05em}
+table.cmptbl thead th{vertical-align:bottom;font-family:var(--body);font-size:var(--t2)}
+table.cmptbl td{font-family:var(--mono);font-size:var(--t2)}
+table.cmptbl td small{display:block;color:var(--dim);font-size:var(--t1)}
+table.cmptbl td.best{outline:2px solid var(--amber);outline-offset:-2px;font-weight:700}
+table.cmptbl tr.punted td{opacity:.45}
+table.cmptbl .cmprm{background:none;border:0;color:var(--dim);cursor:pointer;font-size:var(--t1)}
 .dyntog{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--dyn2);
   border-radius:var(--r-s);background:var(--well);font-size:var(--t2);color:var(--steel);cursor:pointer;user-select:none}
 .dyntog.on{background:var(--dyn);border-color:var(--dyn);color:#fff}
@@ -2221,6 +2258,10 @@ input,select,textarea{background:var(--field);border-color:var(--fieldln)}
     </div>
     <div id="rDynBox" hidden></div>
     <div id="rDynBanner" hidden></div>
+    <!-- Punting (2026-12-15): re-rank on the categories left, with each man's
+         move from the nine-category rank. And the compare tray. -->
+    <div class="puntbar" id="rPunt"></div>
+    <div class="cmptray" id="rCmpTray" hidden></div>
     <div class="lutools"><div class="toggle pvbar" role="group" aria-label="What the table shows"></div></div>
     <p class="note" id="rBuzzNote" hidden><b>PR7, PR15, PR30, Season</b> are his player rating over those spans; <b>Rank</b> is the season. <b>Trend</b> sums up which way other fantasy managers are moving on him. <b>ESPN %</b> is the share of ESPN fantasy teams that have him; <b>Today</b> and <b>Week</b> are how much that share moved, in points (they fill in as daily snapshots build up). <b>Sleeper 24h</b> is people who added (green) and dropped (red) him on Sleeper; Sleeper only publishes its 200 biggest movers each way, so everyone else reads <i>Quiet</i>.</p>
     <div class="scroller" id="rScroll" data-cap="1" data-pin2="1"><table id="raterTbl">
@@ -2762,6 +2803,18 @@ input,select,textarea{background:var(--field);border-color:var(--fieldln)}
   <div id="dlgPlayerBody"></div>
   <div class="acts" style="margin-top:14px">
     <button class="btn ghost" id="dlgPlayerClose">Close</button></div>
+</div></dialog>
+
+<dialog id="dlgCmp"><div class="dlg" style="max-width:none">
+  <button type="button" class="xclose" data-close="dlgCmp" aria-label="Close">&times;</button>
+  <h4>Compare players</h4>
+  <p class="note" id="cmpSub"></p>
+  <div class="cmpadd-row"><input id="cmpSearch" data-list="cmpList" placeholder="Add a player" autocomplete="off">
+    <button type="button" class="btn ghost" id="cmpAddBtn">Add</button>
+    <button type="button" class="btn ghost" id="cmpClear">Clear all</button></div>
+  <datalist id="cmpList"></datalist>
+  <div id="cmpBody"></div>
+  <div class="acts" style="margin-top:14px"><button class="btn ghost" data-close="dlgCmp">Close</button></div>
 </div></dialog>
 
 <dialog id="dlgSwap"><form method="dialog" class="dlg">
@@ -12229,6 +12282,16 @@ const raterClub=n=>isFreeAgent(n)
    rater's ranking can never be read on two different bases at once. */
 const dynDefaults=()=>({on:false,minG:RMING,minMp:'',cats:RCATS.slice()});
 let RDYN=dynDefaults();
+/* Punted categories (2026-12-15): the Players list re-rated on what is left.
+   Per browser, a way of reading the table like PVIEW, never a league setting;
+   PR everywhere else in the app stays on all nine. */
+var PUNT=(()=>{ try{ const v=JSON.parse(localStorage.getItem('ll_punt')||'[]'); return Array.isArray(v)?RCATS.filter(c=>v.includes(c)):[]; }catch(e){ return []; } })();
+const catLbl=c=>c==='FG'?'FG%':c==='FT'?'FT%':c==='P3'?'3P':c;
+function setPunt(list){
+  PUNT=RCATS.filter(c=>list.includes(c)).slice(0,RCATS.length-1);
+  try{ localStorage.setItem('ll_punt',JSON.stringify(PUNT)); }catch(e){}
+  drawRater(); if($('dlgCmp')&&$('dlgCmp').open) drawCmp();
+}
 const raterBasis=()=>PRBASIS==='tot'?'tot':'pg';
 const raterDynOn=()=>!!RDYN.on;
 /* Is the dynamic rater actually saying anything different from the league's own
@@ -12240,7 +12303,7 @@ const dynActive=()=>raterDynOn()&&(RDYN.minG!==RMING||RDYN.minMp!==''||RDYN.cats
 function raterOpts(){
   return raterDynOn()
     ? {basis:raterBasis(),cats:RDYN.cats,minG:RDYN.minG,minMp:RDYN.minMp}
-    : {basis:raterBasis()};
+    : PUNT.length?{basis:raterBasis(),cats:RCATS.filter(c=>!PUNT.includes(c))}:{basis:raterBasis()};
 }
 const BASISLBL=()=>raterBasis()==='tot'?'totals':'per-game averages';
 function dynSummary(R){
@@ -12436,7 +12499,7 @@ const RATERHEAD_TREND='<th class="l" id="rRkHead">#</th><th class="l" data-k="n"
 const RATERHEAD_NEWS='<th class="l" id="rRkHead">#</th><th class="l" data-k="n">Player</th><th class="l hide" data-k="t">Club</th><th class="hide2" data-k="g">G</th><th class="l">Injury news</th>';
 const RATERHEAD_CONTRACT='<th class="l" id="rRkHead">#</th><th class="l" data-k="n">Player</th><th class="l hide" data-k="t">Club</th><th class="hide2" data-k="g">G</th>'
   +'<th class="l" data-k="cstat">Status</th><th data-k="cs0" id="rC0"></th><th data-k="cs1" id="rC1"></th><th data-k="cs2" id="rC2"></th><th data-k="cs3" id="rC3"></th>'
-  +'<th data-k="cyrs">Yrs</th><th class="l">Option</th><th class="l">Rights</th><th data-k="cacq">Acq</th>';
+  +'<th data-k="cyrs">Yrs</th><th class="l">Option</th><th class="l">Rights</th><th data-k="cacq">Acq</th><th data-k="tot" title="Player rating, on the stats period and any punts">PR</th>';
 /* One player's contract, or his free agency: the roster entry he is on (if any), whether he is
    signed for this season, and the rights a club still holds. Offseason an expiring man still
    belongs to his club; in season he is a free agent (rightsLapsed). */
@@ -12476,8 +12539,22 @@ function drawRater(){
      against fifteen team-mates says a club's fourth-best guard is average, which
      is true of nothing. The dynamic rater's own filters DO define the field, and
      that difference is the entire reason it is a separate mode. */
-  const R=raterScore(raterTablePool(),raterOpts());
+  const puntView=PVIEW==='rate'||PVIEW==='stats'||PVIEW==='contract';
+  const R=raterScore(raterTablePool(),puntView||raterDynOn()?raterOpts():{basis});
   drawDynBox(R);
+  /* Punting: the nine-category rank and PR beside the punted ones. */
+  const punting=!raterDynOn()&&PUNT.length>0&&puntView;
+  const BASE=new Map();
+  if(punting) raterScore(raterTablePool(),{basis}).rows.forEach(p=>BASE.set(p.n,p));
+  drawPuntBar(puntView);
+  drawCmpTray();
+  const rkCell=p=>{
+    const b=CMP.includes(p.n), btn=`<button type="button" class="cmpadd${b?' on':''}" data-cmp="${htmlEsc(p.n)}" aria-label="Compare" title="${b?'Remove from':'Add to'} compare"></button>`;
+    if(!punting||!p.rk) return `<td class="l">${btn}${p.rk??'&#8212;'}</td>`;
+    const o=BASE.get(p.n), d=o?o.rk-p.rk:null;
+    const dd=d==null?'':`<span class="rkd ${d>0?'up':d<0?'dn':'eq'}" data-d="${d>0?'\u25b2'+d:d<0?'\u25bc'+(-d):'='}" title="${o?'Rank on all nine: '+o.rk:''}"></span>`;
+    return `<td class="l">${btn}${p.rk}${dd}</td>`;
+  };
   /* A rostered man with no line anywhere (a rookie yet to play, or a period with
      no box scores for him) still belongs on his club's list (2026-11-18). */
   const all=R.rows.concat(R.unrated, rosteredWithout(R));
@@ -12498,7 +12575,7 @@ function drawRater(){
   const bzv=(p,c)=>{ if(c==='btr'){ const t=buzzTrend(p.n); return t?t.score:null; } if(c[0]==='o'){ const o=ownOf(p.n); return !o?null:c==='own'?o.p:c==='od1'?o.d1:c==='od7'?o.d7:o.c; }
     const l=slOf(p.n); return !l?null:c==='sla'?l.a:c==='sld'?l.d:l.a-l.d; };
   const CTC=['cstat','cs0','cs1','cs2','cs3','cyrs','cacq'];
-  if(PVIEW==='contract'&&!(CTC.includes(S0.col)||['n','t','g'].includes(S0.col))) S0={col:'cs0',desc:true};
+  if(PVIEW==='contract'&&!(CTC.includes(S0.col)||['n','t','g','tot'].includes(S0.col))) S0={col:'cs0',desc:true};
   const ctv=(p,c)=>{ const o=contractOf(p.n); if(c==='cstat') return o.status;
     if(!o.p||!o.signed) return null;
     return c==='cyrs'?yrsLeft(o.p):c==='cacq'?(o.p.acq??null):salOff(o.p,+c[2])||null; };
@@ -12522,7 +12599,7 @@ function drawRater(){
     const trend=PVIEW==='trend', f=v=>v==null?'&#8212;':v.toFixed(2);
     $('raterBody').innerHTML=rows.map(p=>{
       const oc=raterClub(p.n), tr=myT&&heldBy(p.n)===myT?'<tr class="mine">':'<tr>';
-      const head=`${tr}<td class="l">${p.rk??'&#8212;'}</td><td class="pname" data-player="${htmlEsc(p.n)}">${htmlEsc(p.n)}</td><td class="l hide">${oc}</td><td class="hide2">${p.g}</td>`;
+      const head=`${tr}${rkCell(p)}<td class="pname" data-player="${htmlEsc(p.n)}">${htmlEsc(p.n)}</td><td class="l hide">${oc}</td><td class="hide2">${p.g}</td>`;
       if(trend){
         const sz=trendOf(p.n,'szn');
         return head+['d7','d15','d30','szn'].map(w=>{ const t=trendOf(p.n,w); return `<td class="zraw">${f(t?t.tot:null)}</td>`; }).join('')
@@ -12533,7 +12610,7 @@ function drawRater(){
         const st=`<td class="l${o.signed?'':' exp'}"${wv?` title="${htmlEsc(wireText(p.n))}"`:''}>${o.status}${wv?' \u00b7 waivers':''}</td>`;
         return head+st+[0,1,2,3].map(k=>`<td class="zraw">${o.signed&&salOff(q,k)?salMark(q,k):D}</td>`).join('')
           +`<td class="zraw">${o.signed?yrsLeft(q)||D:D}</td><td class="l">${o.signed&&q.o?htmlEsc(q.o)+' '+optSeasons(q).map(shortSeason).join(', '):D}</td>`
-          +`<td class="l">${o.rights}</td><td class="zraw">${q&&q.acq?q.acq:D}</td>${actCell(p.n)}</tr>`;
+          +`<td class="l">${o.rights}</td><td class="zraw">${q&&q.acq?q.acq:D}</td><td class="rating" style="${p.tot==null?'':zColor(p.tot/3)}">${p.tot==null?D:(p.tot>0?'+':'')+p.tot.toFixed(2)}</td>${actCell(p.n)}</tr>`;
       }
       const i=injOf(p.n);
       const txt=!i?'<span class="lutip">No injury reported</span>'
@@ -12545,11 +12622,11 @@ function drawRater(){
   }
   $('raterBody').innerHTML=rows.map(p=>{
     const oc=raterClub(p.n), tr=myT&&heldBy(p.n)===myT?'<tr class="mine">':'<tr>';
-    if(!p.z) return `${tr}<td class="l">&#8212;</td><td class="pname" data-player="${htmlEsc(p.n)}">${p.n}</td><td class="l hide">${oc}</td>
+    if(!p.z) return `${tr}${rkCell(p)}<td class="pname" data-player="${htmlEsc(p.n)}">${p.n}</td><td class="l hide">${oc}</td>
       <td class="hide2">${p.g}</td>${missCell(p.n)}${stats&&p.s?RCATS.map(c=>rawCell(p,c,basis,'')).join('')
         :`<td colspan="${span}" class="unrated" style="text-align:center">${unratedWhy(p,R)}</td>`}
       <td class="unrated">&#8212;</td>${actCell(p.n)}</tr>`;
-    return `${tr}<td class="l">${p.rk}</td><td class="pname" data-player="${p.n}">${p.n}</td><td class="l hide">${oc}</td><td class="hide2">${p.g}</td>${missCell(p.n)}
+    return `${tr}${rkCell(p)}<td class="pname" data-player="${p.n}">${p.n}</td><td class="l hide">${oc}</td><td class="hide2">${p.g}</td>${missCell(p.n)}
       ${RCATS.map(c=>{
         /* A category the GM has switched off keeps its column — the row would
            otherwise change width under him — but shows the number with no
@@ -12558,8 +12635,8 @@ function drawRater(){
            carries the amber mark every other table uses. On the aggregate the
            numbers move but none of them are his, so nothing is marked. */
         const ed=mark&&hasProj(p.n)?' class="edited"':'';
-        if(stats) return rawCell(p,c,basis,ed);
-        if(p.z[c]==null) return `<td class="zshot unrated">&#8212;<small${ed}>${raterRaw(p,c,basis)}</small></td>`;
+        if(stats) return punting&&PUNT.includes(c)?rawCell(p,c,basis,ed).replace('<td class="','<td class="punted '):rawCell(p,c,basis,ed);
+        if(p.z[c]==null) return `<td class="zshot unrated${PUNT.includes(c)&&punting?' punted':''}" title="${punting?'Punted':''}">&#8212;<small${ed}>${raterRaw(p,c,basis)}</small></td>`;
         const z=`<span class="z" style="${zColor(p.z[c])}">${p.z[c]>0?'+':''}${p.z[c].toFixed(2)}</span>`;
         /* Every column carries the number the z-score was computed FROM. A
            z-score says how far ahead of the field a player is; it does not say
@@ -12572,11 +12649,118 @@ function drawRater(){
            attempts, because the league weights them by attempts. */
         return `<td class="zshot">${z}<small${ed}>${raterRaw(p,c,basis)}</small></td>`;
       }).join('')}
-      <td class="rating" style="${zColor(p.tot/3)}">${p.tot>0?'+':''}${p.tot.toFixed(2)}</td>${actCell(p.n)}</tr>`;
+      <td class="rating" style="${zColor(p.tot/3)}">${p.tot>0?'+':''}${p.tot.toFixed(2)}${punting&&BASE.get(p.n)?`<small class="wasp" title="PR on all nine">${BASE.get(p.n).tot>0?'+':''}${BASE.get(p.n).tot.toFixed(2)}</small>`:''}</td>${actCell(p.n)}</tr>`;
   }).join('');
   sortable('raterTbl','rater','tot',true);
 }
 redraw.rater=drawRater;
+/* ---- the punt bar ----
+   Nine chips; a pressed one is left out of every z-score, so the field is re-rated
+   on what is left (raterOpts()). Hidden while the old dynamic rater is on, which
+   has its own category ticks. */
+function drawPuntBar(show){
+  const box=$('rPunt'); if(!box) return;
+  if(!show||raterDynOn()){ if(box.innerHTML) box.innerHTML=''; return; }
+  const html=`<span class="plbl">Punt</span>`+RCATS.map(c=>`<button type="button" class="pc" data-punt="${c}" aria-pressed="${PUNT.includes(c)}" title="${PUNT.includes(c)?'Count':'Punt'} ${catLbl(c)}">${catLbl(c)}</button>`).join('')
+    +(PUNT.length?`<button type="button" class="btn ghost" data-punt="">Clear</button><span class="pnote">Rated on ${RCATS.length-PUNT.length} categories, without ${PUNT.map(catLbl).join(', ')}. Under each rank, the move from the nine-category rank; under PR, his PR on all nine. Only this list changes.</span>`:'');
+  if(box.innerHTML!==html) box.innerHTML=html;
+}
+document.addEventListener('click',e=>{
+  const b=e.target&&e.target.closest?e.target.closest('[data-punt]'):null;
+  if(!b) return;
+  const c=b.dataset.punt;
+  if(!c) return setPunt([]);
+  setPunt(PUNT.includes(c)?PUNT.filter(x=>x!==c):PUNT.concat(c));
+});
+/* ---- compare ----
+   Up to CMPMAX players side by side, on the same period, basis and punts as the
+   list. Picked from the + beside each rank, or added by name in the dialog. This
+   visit only. */
+const CMPMAX=6;
+var CMP=[];
+function cmpToggle(n){
+  if(CMP.includes(n)) CMP=CMP.filter(x=>x!==n);
+  else if(CMP.length<CMPMAX) CMP=CMP.concat(n);
+  else { projToast(`Compare holds ${CMPMAX} players`); return; }
+  document.querySelectorAll('button.cmpadd[data-cmp]').forEach(b=>{
+    const on=CMP.includes(b.dataset.cmp); b.classList.toggle('on',on); b.title=(on?'Remove from':'Add to')+' compare'; });
+  drawCmpTray();
+  if($('dlgCmp')&&$('dlgCmp').open) drawCmp();
+}
+function drawCmpTray(){
+  const box=$('rCmpTray'); if(!box) return;
+  box.hidden=!CMP.length;
+  const html=!CMP.length?'':`<span class="plbl">Compare</span>`+CMP.map(n=>`<span class="chip">${htmlEsc(n)}<button type="button" data-cmprm="${htmlEsc(n)}" aria-label="Remove ${htmlEsc(n)}">&times;</button></span>`).join('')
+    +`<button type="button" class="btn" data-cmpopen="1"${CMP.length<2?' disabled title="Pick at least two"':''}>Compare ${CMP.length}</button>`
+    +`<button type="button" class="btn ghost" data-cmpclear="1">Clear</button>`;
+  if(box.innerHTML!==html) box.innerHTML=html;
+}
+document.addEventListener('click',e=>{
+  if(!e.target||!e.target.closest) return;
+  const a=e.target.closest('button[data-cmp]'); if(a){ e.preventDefault(); cmpToggle(a.dataset.cmp); return; }
+  const r=e.target.closest('[data-cmprm]'); if(r){ cmpToggle(r.dataset.cmprm); return; }
+  if(e.target.closest('[data-cmpclear]')){ CMP=[]; drawCmpTray(); document.querySelectorAll('button.cmpadd.on').forEach(b=>b.classList.remove('on')); return; }
+  if(e.target.closest('[data-cmpopen]')) openCmp();
+});
+function openCmp(){ drawCmp(); openModal('dlgCmp'); }
+/* One player's line for the compare table, from the same scoring the list uses. */
+function cmpData(){
+  const basis=raterBasis(), pool=raterTablePool(), opts=raterOpts();
+  const R=raterScore(pool,opts), punting=!raterDynOn()&&PUNT.length>0;
+  const B=punting?raterScore(pool,{basis}):null;
+  const find=(RR,n)=>RR.rows.concat(RR.also,RR.unrated).find(p=>p.n===n)||RR.rows.concat(RR.also,RR.unrated).find(p=>canon(p.n)===canon(n));
+  return {basis,R,B,punting,cats:R.cats,players:CMP.map(n=>({n,p:find(R,n)||null,b:B?find(B,n):null}))};
+}
+function drawCmp(){
+  const body=$('cmpBody'); if(!body) return;
+  const dl=$('cmpList');
+  if(dl&&!dl.dataset.filled){ dl.innerHTML=raterTablePool().map(p=>`<option value="${htmlEsc(p.n)}">`).join(''); dl.dataset.filled='1'; }
+  const D=cmpData(), P=D.players, D0='&#8212;';
+  $('cmpSub').textContent=`${projSrcLabel()} \u00b7 ${BASISLBL()}`+(D.punting?` \u00b7 punting ${PUNT.map(catLbl).join(', ')}`:'')
+    +(P.length<CMPMAX?` \u00b7 room for ${CMPMAX-P.length} more`:'');
+  if(!P.length){ body.innerHTML='<p class="note">Nobody picked yet. Press + beside a player on the list, or add one by name above.</p>'; return; }
+  /* Best in each row is outlined: the highest z-score (turnovers are already negated). */
+  const bestOf=vals=>{ const v=vals.filter(x=>x!=null); if(v.length<2) return null; const m=Math.max(...v); return v.filter(x=>x===m).length===v.length?null:m; };
+  const row=(lbl,cells,cls)=>`<tr${cls?` class="${cls}"`:''}><td>${lbl}</td>${cells.join('')}</tr>`;
+  const head=`<tr><th></th>${P.map(x=>`<th><span class="pname" data-hs="${htmlEsc(x.n)}">${htmlEsc(x.n)}</span><br><button type="button" class="cmprm" data-cmprm="${htmlEsc(x.n)}">Remove</button></th>`).join('')}</tr>`;
+  const rows=[];
+  rows.push(row('Club',P.map(x=>`<td style="font-family:var(--body)">${htmlEsc(ownerOf(x.n))}</td>`)));
+  rows.push(row('Pos',P.map(x=>`<td>${htmlEsc(posShow(x.n)||(x.p&&x.p.p)||'\u2014')}</td>`)));
+  rows.push(row('Games',P.map(x=>`<td>${x.p&&x.p.g!=null?x.p.g:D0}</td>`)));
+  { const m=P.map(x=>{ const o=missedOf(x.n); return o?o.m:null; }); rows.push(row('Missed',m.map(v=>`<td>${v==null?D0:v}</td>`))); }
+  RCATS.forEach(c=>{
+    const off=D.punting&&PUNT.includes(c);
+    const zs=P.map(x=>x.p&&x.p.z&&x.p.z[c]!=null?x.p.z[c]:null);
+    const best=off?null:bestOf(zs);
+    rows.push(row(catLbl(c)+(off?' (punted)':''),P.map((x,i)=>{
+      const raw=x.p&&x.p.s?raterRaw(x.p,c,D.basis):'\u2014', z=zs[i];
+      return `<td class="${z!=null&&z===best?'best':''}">${raw}${z!=null?`<small>${z>0?'+':''}${z.toFixed(2)}</small>`:''}</td>`;
+    }),off?'punted':''));
+  });
+  { const t=P.map(x=>x.p&&x.p.tot!=null?x.p.tot:null), best=bestOf(t);
+    rows.push(row(D.punting?'PR (punt)':'PR',t.map(v=>`<td class="${v!=null&&v===best?'best':''}" style="${v==null?'':zColor(v/3)}">${v==null?D0:(v>0?'+':'')+v.toFixed(2)}</td>`))); }
+  rows.push(row(D.punting?'Rank (punt)':'Rank',P.map(x=>`<td>${x.p&&x.p.rk?x.p.rk:D0}</td>`)));
+  if(D.punting){
+    rows.push(row('PR, all nine',P.map(x=>`<td>${x.b&&x.b.tot!=null?(x.b.tot>0?'+':'')+x.b.tot.toFixed(2):D0}</td>`)));
+    rows.push(row('Rank, all nine',P.map(x=>`<td>${x.b&&x.b.rk?x.b.rk:D0}</td>`)));
+  }
+  rows.push(row('Salary',P.map(x=>{ const o=contractOf(x.n); return `<td>${o.signed&&o.p?money(salNow(o.p))+(yrsLeft(o.p)>1?`<small>${yrsLeft(o.p)} yrs</small>`:''):`<small style="display:inline">${o.status}</small>`}</td>`; })));
+  rows.push(row('Injury',P.map(x=>{ const i=injOf(x.n); return `<td style="font-family:var(--body)">${i?htmlEsc(i.s):'<small style="display:inline">none</small>'}</td>`; })));
+  body.innerHTML=`<table class="cmptbl" id="cmpTbl"><thead>${head}</thead><tbody>${rows.join('')}</tbody></table>`
+    +`<p class="note">Each category: his number, and the z-score under it. Outlined is the best of the group.</p>`;
+}
+function cmpAddTyped(){
+  const inp=$('cmpSearch'); if(!inp) return;
+  const v=inp.value.trim(); if(!v) return;
+  const pool=raterTablePool();
+  const hit=pool.find(p=>p.n===v)||pool.find(p=>canon(p.n)===canon(v))||pool.find(p=>comboNorm(p.n)===comboNorm(v));
+  if(!hit){ projToast(`No player called ${v}`); return; }
+  inp.value='';
+  if(!CMP.includes(hit.n)) cmpToggle(hit.n);
+}
+if($('cmpAddBtn')) $('cmpAddBtn').onclick=cmpAddTyped;
+if($('cmpSearch')) $('cmpSearch').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); setTimeout(cmpAddTyped,0); } });
+if($('cmpClear')) $('cmpClear').onclick=()=>{ CMP=[]; document.querySelectorAll('button.cmpadd.on').forEach(b=>b.classList.remove('on')); drawCmpTray(); drawCmp(); };
 ['rSearch','rTeam','rPos'].forEach(id=>$(id).oninput=drawRater);
 if($('rBasis')) $('rBasis').onchange=e=>setPrBasis(e.target.value);
 if($('pjResetR')) $('pjResetR').onclick=()=>$('pjReset').click();

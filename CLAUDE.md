@@ -3081,6 +3081,22 @@ Holland II and Mouhamadou Gueye → Mouhamed Gueye. Every rated player was check
 against ESPN on 2026-10-08; the ~100 others without a match are unsigned.
 Tests: `tests/nba.test.js`.
 
+## Punting and compare on the Players list (2026-12-15)
+
+- **Punt bar** (`#rPunt`, `drawPuntBar()`, `PUNT`, `ll_punt`, `setPunt()`): nine chips over
+  the list on Ratings, Stats and Contract. A pressed category leaves every z-score
+  (`raterOpts()` passes `cats`), so the field is re-rated on what is left. Each rank
+  carries its move from the nine-category rank (`.rkd`, text in CSS `content` so the
+  CSV export stays clean) and PR the nine-category PR under it. PR everywhere else
+  (`ratings()`) stays on all nine. Hidden while the old dynamic rater is on.
+- **Compare** (`CMP`, up to `CMPMAX` 6, this visit only): a + beside each rank
+  (`button.cmpadd[data-cmp]`), a tray (`#rCmpTray`) and `#dlgCmp` (`drawCmp()`): the
+  players side by side on the same period, basis and punts — club, position, games,
+  missed, each category's number and z-score (best of the group outlined), PR and
+  rank (and the nine-category ones when punting), salary, injury. Players can be
+  added by name in the dialog.
+- **Contract view has a sortable PR column** (`data-k="tot"`), following the punts.
+
 ## Pickups elsewhere (2026-12-14)
 
 Who is being added and dropped in other fantasy games. `lib/trend.mjs` (pure,
