@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-15.9">
+<meta name="ll-build" content="2026-12-15.10">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -129,6 +129,21 @@ body{transition:background-color .18s ease,color .18s ease}
 /* The league mark: a question mark whose dot is a basketball, from logo.svg.
    Drawn in the theme's own amber and ink so it follows the light theme too. */
 .brandwrap{display:flex;align-items:center;gap:9px}
+/* Christmas, Dec 24-25 (html.xmas, holidayApply()): lights hanging from the masthead,
+   a Santa hat on the mark, light snow. Nothing takes a click or covers a control. */
+html.xmas .mast{box-shadow:0 1px 0 #1d6b3a}
+.xlights{position:absolute;left:0;right:0;bottom:-13px;height:22px;pointer-events:none;z-index:1;overflow:hidden}
+.xlights svg{position:absolute;inset:0;width:100%;height:100%}
+.xlights i{position:absolute;top:7px;width:8px;height:12px;margin-left:-4px;border-radius:50% 50% 45% 45%;
+  background:var(--b);box-shadow:0 0 7px 2px var(--b);animation:xtw 2.4s ease-in-out infinite;animation-delay:var(--d)}
+.xlights i::before{content:"";position:absolute;left:2px;top:-3px;width:4px;height:4px;background:#2b3a2e;border-radius:1px}
+@keyframes xtw{0%,100%{opacity:1}50%{opacity:.35;box-shadow:0 0 2px 0 var(--b)}}
+.brandwrap{position:relative}
+.xhat{position:absolute;left:-7px;top:-9px;width:30px;height:24px;pointer-events:none;transform:rotate(-18deg)}
+.xchip{font-family:var(--body);font-size:var(--t1);color:#fff;background:#B3202A;border-radius:var(--r-s);padding:2px 7px;white-space:nowrap}
+#xsnow{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:45;opacity:.75}
+@media (max-width:640px){ .xchip{display:none} html.xmas .mast{position:relative} }
+@media (prefers-reduced-motion: reduce){ .xlights i{animation:none} }
 .mark{width:26px;height:32px;flex:none}
 .brand{font-family:var(--disp);font-weight:700;font-size:var(--t5);letter-spacing:.005em;line-height:1;color:var(--chalk)}
 .brand::after{content:'';display:block;height:2px;width:34px;background:var(--amber);margin-top:5px}
@@ -15974,9 +15989,51 @@ async function checkVersion(){
   }catch(e){}
 }
 if($('updGo')) $('updGo').onclick=()=>location.reload();
-/* Holiday treat (2026-12-15): on Dec 24 and Jan 1, the first time that day that one
-   club opens the page in a browser, a box of candy pours a pile onto the screen for
-   30 seconds. It sits over the page and takes no clicks; then it fades away. */
+/* ---- Holidays (2026-12-15) ------------------------------------------------
+   Christmas look on Dec 24-25 (league date): lights along the masthead, a Santa hat
+   on the mark, a "Merry Christmas" chip and light snow, all click-through. */
+const xmasDay=d=>['12-24','12-25'].includes(String(d||'').slice(5));
+let XSNOW=null;
+function holidayApply(force){
+  if(!REALDOM) return;
+  const on=force===true||(force!==false&&xmasDay(dayKey()));
+  document.documentElement.classList.toggle('xmas',on);
+  const mast=$('mast'), bw=document.querySelector('.brandwrap');
+  if(!on){ document.querySelectorAll('.xlights,.xhat,.xchip,#xsnow').forEach(n=>n.remove()); if(XSNOW){ cancelAnimationFrame(XSNOW); XSNOW=null; } return; }
+  if(mast&&!mast.querySelector('.xlights')){
+    const L=document.createElement('div'); L.className='xlights'; L.setAttribute('aria-hidden','true'); mast.appendChild(L); xmasLights(); }
+  if(bw&&!bw.querySelector('.xhat')){
+    bw.insertAdjacentHTML('afterbegin','<svg class="xhat" viewBox="0 0 30 24" aria-hidden="true"><path d="M3 19 Q10 2 22 4 Q27 6 26 12 L24 12 Q22 8 18 9 Q13 11 12 19 Z" fill="#C8202B"/><rect x="1" y="17" width="15" height="5" rx="2.5" fill="#fff"/><circle cx="25" cy="13" r="3.2" fill="#fff"/></svg>');
+    bw.insertAdjacentHTML('beforeend','<span class="xchip">Merry Christmas</span>'); }
+  if(!document.getElementById('xsnow')&&!(matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)) xmasSnow();
+}
+function xmasLights(){
+  const L=document.querySelector('.xlights'); if(!L) return;
+  const W=L.clientWidth||innerWidth, gap=40, n=Math.ceil(W/gap)+1, C=['#FF3B3B','#3BD16F','#FFD23B','#3BA4FF','#FF8A3B'];
+  let path='M0 4', bulbs='';
+  for(let i=0;i<n;i++){ const x=i*gap; path+=` Q${x+gap/2} 12 ${x+gap} 4`;
+    bulbs+=`<i style="left:${x+gap/2}px;--b:${C[i%C.length]};--d:${(i%7)*.33}s"></i>`; }
+  L.innerHTML=`<svg preserveAspectRatio="none" viewBox="0 0 ${W} 22"><path d="${path}" fill="none" stroke="#2b3a2e" stroke-width="1.5"/></svg>`+bulbs;
+}
+function xmasSnow(){
+  const cv=document.createElement('canvas'); cv.id='xsnow'; cv.setAttribute('aria-hidden','true'); document.body.appendChild(cv);
+  const g=cv.getContext('2d'); let W=0,H=0;
+  const size=()=>{ W=cv.width=innerWidth; H=cv.height=innerHeight; }; size();
+  const F=Array.from({length:Math.round(Math.min(60,innerWidth/22))},()=>({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2.2,v:.25+Math.random()*.55,w:Math.random()*6}));
+  const step=()=>{ if(!document.getElementById('xsnow')) return;
+    g.clearRect(0,0,W,H); g.fillStyle='rgba(255,255,255,.9)';
+    F.forEach(f=>{ f.y+=f.v; f.w+=.01; f.x+=Math.sin(f.w)*.3; if(f.y>H+4){ f.y=-4; f.x=Math.random()*W; }
+      g.beginPath(); g.arc(f.x,f.y,f.r,0,Math.PI*2); g.fill(); });
+    XSNOW=requestAnimationFrame(step); };
+  window.addEventListener('resize',()=>{ if(document.getElementById('xsnow')) size(); });
+  step();
+}
+if(REALDOM) window.addEventListener('resize',()=>{ if(document.querySelector('.xlights')) xmasLights(); });
+setTimeout(holidayApply,500);
+setInterval(holidayApply,60000);
+/* Holiday treat: on Dec 24 and Jan 1, the first time that day that one club opens
+   the page in a browser, a box of candy pours a pile onto the screen for 30 seconds.
+   It sits over the page and takes no clicks; then it fades away. */
 function treatFor(){
   try{
     if(!REALDOM||!me) return false;

@@ -3128,6 +3128,15 @@ correction form's). Values follow the stats period and **Per game / Totals**
 percent (50 = 50%). A man with no line fails every filter. **It filters only**: the
 field is still rated as a whole, like search and club.
 
+## Christmas look (2026-12-15)
+
+Dec 24-25 by league date (`xmasDay()`, `holidayApply()`, checked every minute):
+`html.xmas` adds twinkling lights hanging from the masthead (`.xlights`, redrawn on
+resize), a Santa hat on the mark (`.xhat`), a "Merry Christmas" chip (`.xchip`, not
+on a phone) and light snow (`#xsnow`, a canvas, off under reduced motion). All of it
+is `pointer-events:none` and sits clear of the controls. Every theme. To preview:
+`holidayApply(true)` in the console, `holidayApply(false)` to clear.
+
 ## Tonight so far on Home (2026-12-15)
 
 `#homeTonight`, at the top of Home's left column, `drawHomeTonight()` (called from
