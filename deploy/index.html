@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-15.7">
+<meta name="ll-build" content="2026-12-15.8">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -331,6 +331,8 @@ details.rmenu>summary:focus-visible{outline:2px solid var(--amber);outline-offse
   text-transform:uppercase;color:var(--dim);padding:5px 11px}
 .luhdr span{text-align:right}
 .luhdr span:nth-child(2){text-align:left}
+.luhdr .lusk{cursor:pointer;user-select:none;white-space:nowrap}
+.luhdr .lusk:hover,.luhdr .lusk.on{color:var(--chalk)}
 .lurow select{min-width:0;font-size:var(--t2);padding:3px 5px}
 /* The slot select is the row's name field and fills its track. */
 .lurow .lupick>.lurowctl>select[data-slot]{flex:1 1 auto;min-width:0}
@@ -11415,6 +11417,27 @@ const luAutoNight=()=>{ try{ return localStorage.getItem('ll_luauto')||''; }catc
 var LUMODE=(()=>{ try{ const v=localStorage.getItem('ll_lumode'); return ['ctr','rtg','trend','news','court'].includes(v)?v:'stats'; }catch(e){ return 'stats'; } })();
 /* The lineup's category keys → the rater's (REB is TRB, TO is TOV, the rates are FG/FT). */
 const LU2R={PTS:'PTS',TRB:'REB',AST:'AST',P3:'P3',STL:'STL',BLK:'BLK',TOV:'TO',FGP:'FG',FTP:'FT'};
+/* Sorting My Team's table by a column (2026-12-15). Each section — starters, bench,
+   injured reserve — is sorted on its own, so nobody crosses from one to another;
+   a starter keeps his slot chip. LUSORT = {m: the view it was picked in, k, d: 1
+   or -1}; a different view ignores it. Per browser (ll_lusort). Click: best first,
+   then the other way, then back to slot order. */
+var LUSORT=(()=>{ try{ const v=JSON.parse(localStorage.getItem('ll_lusort')||'null'); return v&&v.k&&(v.d===1||v.d===-1)?v:null; }catch(e){ return null; } })();
+const luSortAsc=k=>k==='TOV'||k==='rk'||k==='acq';   // fewest turnovers, best rank, longest held lead
+function luSortNext(cur,m,k){
+  const first=luSortAsc(k)?1:-1;
+  if(!cur||cur.m!==m||cur.k!==k) return {m,k,d:first};
+  return cur.d===first?{m,k,d:-first}:null;
+}
+/* Pure: items sorted by val(item), d 1 ascending / -1 descending, nulls (and empty
+   rows) last, ties in their original order. */
+function luSortBy(items,val,d){
+  return items.map((x,i)=>({x,i,v:val(x)})).sort((a,b)=>{
+    const an=a.v==null||isNaN(a.v), bn=b.v==null||isNaN(b.v);
+    if(an||bn) return an&&bn?a.i-b.i:an?1:-1;
+    return a.v===b.v?a.i-b.i:(a.v-b.v)*d;
+  }).map(o=>o.x);
+}
 /* The two shooting cells carry the makes and attempts under the rate, like
    every other stat table — the league weights these two by attempts, so a
    percentage with no volume behind it is half the fact. It goes inside the
@@ -11648,6 +11671,7 @@ function drawLineup(o){
   HEAD.querySelectorAll('[data-lum]').forEach(b=>b.onclick=()=>{
     LUMODE=b.dataset.lum; try{ localStorage.setItem('ll_lumode',LUMODE); if(liveOk) localStorage.setItem('ll_luauto',luNight()); }catch(e){} drawLineup(o);
     if(LUMODE==='now'&&!fastOn()) fastTick(); });
+  /* Sortable headings (2026-12-15): set below, once the rows exist. */
 
   /* Lineup, bench and injured reserve are one table down the page rather than
      three boxes in two columns. They hold the same nine columns and a GM reads
@@ -11667,11 +11691,15 @@ function drawLineup(o){
     ['Week','Change in that share over 7 days, in points'],['Sleeper','Sleeper, last 24 hours: adds minus drops']];
   if(trend) TRENDW.forEach(w=>{ if(!LIVE[w]&&!ROSTRIED['tr'+w]){ ROSTRIED['tr'+w]=1; loadLive(w).then(()=>drawLineup(o)); } });
   const CTRH=[0,1,2,3].map(n=>seasonAt(curSeason(),n)).concat(['Yrs','Option','Rights','Acq']);
-  const hdr=lab=>`<div class="lurow luhdr"><span data-ab="${({Slot:'Slot',Bench:'BN',IR:'IR'})[lab]||lab}">${lab}</span><span>Player</span><span>Game</span>${nowOn?'<span class="lugp" title="Minutes tonight">MIN</span>':'<span class="lugp" title="Games played in the period">GP</span>'}
-    ${ctr?CTRH.map(l=>`<span>${htmlEsc(l)}</span>`).join('')+'<span></span>'
-      :LUMODE==='news'?'<span class="lunews">Injury news</span>'
-      :trend?TRENDH.map(([l,t])=>`<span title="${t}">${l}</span>`).join('')+BUZZH.map(([l,t])=>`<span title="${t}">${l}</span>`).join('')
-      :LUCATS.map(([,l])=>`<span>${l}</span>`).join('')}<span title="Player rating for the period">${trend?'':'PR'}</span><span class="luacts"></span></div>`;
+  const smode=nowOn?'now':LUMODE, srt=LUSORT&&LUSORT.m===smode?LUSORT:null;
+  /* A sortable heading: data-lusk, an arrow on the one in use. */
+  const sh=(k,l,t,cls)=>`<span class="lusk${cls?' '+cls:''}${srt&&srt.k===k?' on':''}" data-lusk="${k}" role="button" tabindex="0"${t?` title="${t}"`:''}>${l}${srt&&srt.k===k?(srt.d<0?' \u25BC':' \u25B2'):''}</span>`;
+  const CTRK=['s0','s1','s2','s3','yrs','','','acq'];
+  const hdr=lab=>`<div class="lurow luhdr"><span data-ab="${({Slot:'Slot',Bench:'BN',IR:'IR'})[lab]||lab}">${lab}</span><span>Player</span><span>Game</span>${nowOn?sh('gp','MIN','Minutes tonight','lugp'):sh('gp','GP','Games played in the period','lugp')}
+    ${ctr&&!nowOn?CTRH.map((l,i)=>CTRK[i]?sh(CTRK[i],htmlEsc(l)):`<span>${htmlEsc(l)}</span>`).join('')+'<span></span>'
+      :LUMODE==='news'&&!nowOn?'<span class="lunews">Injury news</span>'
+      :trend&&!nowOn?TRENDH.map(([l,t],i)=>sh(i<4?TRENDW[i]:'rk',l,t)).join('')+BUZZH.map(([l,t])=>`<span title="${t}">${l}</span>`).join('')
+      :LUCATS.map(([k,l])=>sh(k,l)).join('')}${trend&&!nowOn?'<span></span>':sh('pr','PR','Player rating for the period')}<span class="luacts"></span></div>`;
   /* Tonight's game for a man, as its own column: club and tip-off, "Locked"
      once it has started, "No game" when his club is idle and the schedule is
      known — and nothing at all when there is no schedule to say either. */
@@ -11803,7 +11831,24 @@ function drawLineup(o){
         htmlEsc(nmShow(p.n))} \u00b7 ${posText(p.n)}${slotOk(id,p.n)?'':' (not eligible here)'}</option>`).join('')
       +'</optgroup>';
   };
-  const slotRows=SLOTIDS.map(id=>{
+  /* The number a row sorts on, for the column picked: the same numbers the row shows. */
+  const sval=(nm,k)=>{
+    if(!nm) return null;
+    if(k==='pr') return rtg(nm);
+    if(nowOn){ const b=nowLine(nm); if(!b||!b.s) return null; return k==='gp'?+b.s.MP||0:luVal({s:b.s,tot:true},k); }
+    const L=luLine(nm);
+    if(k==='gp') return L&&L.r&&!L.live?(+L.r.g||0):null;
+    if(ctr){ const p=rosEntry(nm); if(!p) return null;
+      if(k[0]==='s'&&k.length===2) return salOff(p,+k[1])||null;
+      return k==='yrs'?(yrsLeft(p)||null):k==='acq'?(+p.acq||null):null; }
+    if(trend){ if(k==='rk'){ const t=trendOf(nm,'szn'); return t&&t.rk?t.rk:null; } const t=trendOf(nm,k); return t?t.tot:null; }
+    if(LUMODE==='rtg'){ const z=rtgZ(nm); return z?z[LU2R[k]]:null; }
+    const r0=L&&L.r&&!L.live&&usingLive()&&!(+L.r.g)?null:L&&L.r;
+    const r=r0&&!L.live&&tot?luTotals(r0):r0;
+    const v=luVal(r,k); return v==null?null:+v;
+  };
+  const sorted=(arr,nmOf)=>srt?luSortBy(arr,x=>sval(nmOf(x),srt.k),srt.d):arr;
+  const slotRows=sorted(SLOTIDS,id=>lu.s[id]).map(id=>{
     const nm=lu.s[id], lk=nm?lockOf(nm,D):{locked:false,why:''};
     const L=nm?luLine(nm):null;
     const l1=nm?`<span class="lurow1">${headshot(nm)}<span class="mo">${injTag(nm)}</span>${mini(nm)}</span>`:'';
@@ -11820,7 +11865,7 @@ function drawLineup(o){
   /* The bench carries the control that starts somebody: every open slot he is
      actually eligible for, and nothing else. */
   const openFor=name=>SLOTIDS.filter(id=>!lu.s[id]&&slotOk(id,name));
-  const benchRows=bench.slice().sort((a,b)=>((rtg(b.n))??-99)-((rtg(a.n))??-99)).map(p=>{
+  const benchRows=sorted(bench.slice().sort((a,b)=>((rtg(b.n))??-99)-((rtg(a.n))??-99)),p=>p.n).map(p=>{
     const lk=lockOf(p.n,D), where=openFor(p.n), L=luLine(p.n);
     return `<div class="lurow bench${lk.locked?' locked':''}${gcls(p.n)}">
       <span class="luslot k-B">BN</span>
@@ -11837,7 +11882,7 @@ function drawLineup(o){
       <span class="lupick"><span class="lutip">Nobody on the bench.</span></span>
       <span class="lugame"></span>${blankRow}</div>`;
 
-  const irRows=ir.map(p=>{
+  const irRows=sorted(ir,p=>p.n).map(p=>{
     const L=luLine(p.n);
     return `<div class="lurow onir">
       <span class="luslot k-I">IR</span>
@@ -11885,6 +11930,10 @@ function drawLineup(o){
   SLOTS.innerHTML=hdr('Slot')+slotRows+totalRow
     +hdr('Bench')+benchRows
     +hdr('IR')+irRows+ctrTotals;
+  SLOTS.querySelectorAll('[data-lusk]').forEach(h=>{
+    const go=()=>{ LUSORT=luSortNext(LUSORT,smode,h.dataset.lusk);
+      try{ localStorage.setItem('ll_lusort',JSON.stringify(LUSORT)); }catch(e){} drawLineup(o); };
+    h.onclick=go; h.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } }; });
   if(!RO) luFade();
 
   if(can){

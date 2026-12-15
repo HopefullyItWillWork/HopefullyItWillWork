@@ -4805,6 +4805,19 @@ const ok = (name, cond, extra='') => { ran++; if(cond) console.log('  PASS  '+na
     CS.teams[A].r=keepA; CS.cfg.phase=keepPh; CS.cfg.cap=keepCap;
   }
 
+  console.log('\n== sorting My Team by a column ==');
+  {
+    const by=g('luSortBy'), nx=g('luSortNext');
+    const r=by([{n:'a',v:3},{n:'b',v:null},{n:'c',v:9},{n:'d',v:3}],x=>x.v,-1).map(x=>x.n).join('');
+    ok('descending, nulls last, ties keep order', r==='cadb', r);
+    ok('ascending', by([{v:2},{v:1},{v:null}],x=>x.v,1).map(x=>x.v).join()==='1,2,', '');
+    let st=nx(null,'stats','PTS'); ok('first click: most first', st.d===-1&&st.k==='PTS');
+    st=nx(st,'stats','PTS'); ok('second click flips', st.d===1);
+    ok('third click clears', nx(st,'stats','PTS')===null);
+    ok('turnovers: fewest first', nx(null,'stats','TOV').d===1);
+    ok('another view starts fresh', nx({m:'rtg',k:'PTS',d:1},'stats','PTS').d===-1);
+  }
+
   console.log('\n== stat filters on the Players list ==');
   {
     const sv=g('sfVal'), sp=g('sfPass');
