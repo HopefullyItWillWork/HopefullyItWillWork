@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-15.4">
+<meta name="ll-build" content="2026-12-15.5">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -757,6 +757,7 @@ color:#fff;font:700 var(--t1)/17px var(--body);text-align:center;vertical-align:
    instead: at rest it sits where it always did, and the rank slides underneath
    it once the table is scrolled far enough to matter. */
 [data-pin2] thead th:first-child,[data-pin2] tbody td:first-child{position:static;box-shadow:none}
+[data-pin2] thead th:first-child{position:sticky;top:0;left:auto;z-index:3}
 [data-pin2] thead th:nth-child(2){position:sticky;left:0;z-index:4;background:var(--panel2)}
 [data-pin2] tbody td:nth-child(2){position:sticky;left:0;z-index:2;background:var(--ink);
   box-shadow:1px 0 0 var(--line2)}
@@ -839,9 +840,11 @@ button.cmpadd:hover{background:var(--amber);color:var(--ink)}
 .cmphint{font-size:var(--t1);color:var(--dim);margin:4px 0}
 .cardcmp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
 .cmptray{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0;padding:8px 10px;
-  background:var(--panel2);border-radius:var(--r-l);position:sticky;bottom:8px;z-index:5;box-shadow:var(--shadow)}
-.cmptray .cmphint{flex:1 1 200px;margin:0}
-@media(max-width:640px){ .cmptray{bottom:calc(var(--tabsH,52px) + 6px)} }
+  background:var(--panel2);border-radius:var(--r-l);}
+.cmptray .cmpq{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:var(--t1);color:var(--dim)}
+.cmptray .cmpq .btn{padding:4px 10px;font-size:var(--t1)}
+.cmptray .cmpgo{display:flex;gap:6px;margin-left:auto}
+.cmptray .cmphint{flex:none;margin:0}
 .cmpquick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 10px;font-size:var(--t1);color:var(--dim)}
 .cmptray .chip{display:inline-flex;align-items:center;gap:4px;background:var(--soft);color:var(--chalk);
   border-radius:var(--r-s);padding:3px 4px 3px 8px;font-size:var(--t1)}
@@ -2277,6 +2280,7 @@ input,select,textarea{background:var(--field);border-color:var(--fieldln)}
     <div class="lutools"><div class="toggle pvbar" role="group" aria-label="What the table shows"></div>
       <span class="cmptogwrap"><button type="button" class="cmptog" id="rCmpTog" aria-pressed="false" title="Tick players to see them side by side">Compare</button></span></div>
     <p class="note" id="rBuzzNote" hidden><b>PR7, PR15, PR30, Season</b> are his player rating over those spans; <b>Rank</b> is the season. <b>Trend</b> sums up which way other fantasy managers are moving on him. <b>ESPN %</b> is the share of ESPN fantasy teams that have him; <b>Today</b> and <b>Week</b> are how much that share moved, in points (they fill in as daily snapshots build up). <b>Sleeper 24h</b> is people who added (green) and dropped (red) him on Sleeper; Sleeper only publishes its 200 biggest movers each way, so everyone else reads <i>Quiet</i>.</p>
+    <div class="cmptray" id="rCmpTray" hidden></div>
     <div class="scroller" id="rScroll" data-cap="1" data-pin2="1"><table id="raterTbl">
       <thead><tr>
         <th class="l" id="rRkHead">#</th><th class="l" data-k="n">Player</th><th class="l hide" data-k="t">Club</th>
@@ -2287,7 +2291,6 @@ input,select,textarea{background:var(--field);border-color:var(--fieldln)}
         <th data-k="PTS">PTS</th><th data-k="tot" title="Player rating">PR</th>
       </tr></thead><tbody id="raterBody"></tbody>
     </table></div>
-    <div class="cmptray" id="rCmpTray" hidden></div>
   </div>
 
   <div id="v-pfa" hidden>
@@ -2826,7 +2829,6 @@ input,select,textarea{background:var(--field);border-color:var(--fieldln)}
   <div class="cmpadd-row"><input id="cmpSearch" data-list="cmpList" placeholder="Add a player" autocomplete="off">
     <button type="button" class="btn ghost" id="cmpAddBtn">Add</button>
     <button type="button" class="btn ghost" id="cmpClear">Clear all</button></div>
-  <div class="cmpquick" id="cmpQuick"></div>
   <datalist id="cmpList"></datalist>
   <div id="cmpBody"></div>
   <div class="acts" style="margin-top:14px"><button class="btn ghost" data-close="dlgCmp">Close</button></div>
@@ -12717,10 +12719,13 @@ function cmpToggle(n){
 function drawCmpTray(){
   const box=$('rCmpTray'); if(!box) return;
   box.hidden=!(CMPON||CMP.length);
-  const html=!CMP.length?`<span class="cmphint">Tick up to ${CMPMAX} players, or open Compare to add them by name.</span><button type="button" class="btn" data-cmpopen="1">Compare</button><button type="button" class="btn ghost" data-cmpdone="1">Done</button>`:`<span class="plbl">Compare</span>`+CMP.map(n=>`<span class="chip">${htmlEsc(n)}<button type="button" data-cmprm="${htmlEsc(n)}" aria-label="Remove ${htmlEsc(n)}">&times;</button></span>`).join('')
-    +`<button type="button" class="btn" data-cmpopen="1">Compare ${CMP.length}</button>`
-    +`<button type="button" class="btn ghost" data-cmpclear="1">Clear</button>`
-    +(CMPON?`<button type="button" class="btn ghost" data-cmpdone="1">Done</button>`:'');
+  /* Above the table (2026-12-15): the picks, Quick add, then Compare / Clear / Done. */
+  const picks=!CMP.length?`<span class="cmphint">Tick up to ${CMPMAX} players, or add a group:</span>`
+    :`<span class="plbl">Compare</span>`+CMP.map(n=>`<span class="chip">${htmlEsc(n)}<button type="button" data-cmprm="${htmlEsc(n)}" aria-label="Remove ${htmlEsc(n)}">&times;</button></span>`).join('');
+  const html=picks+(CMP.length<CMPMAX?cmpQuickHtml():'')
+    +`<span class="cmpgo"><button type="button" class="btn" data-cmpopen="1">Compare${CMP.length?' '+CMP.length:''}</button>`
+    +(CMP.length?`<button type="button" class="btn ghost" data-cmpclear="1">Clear</button>`:'')
+    +(CMPON?`<button type="button" class="btn ghost" data-cmpdone="1">Done</button>`:'')+'</span>';
   if(box.innerHTML!==html) box.innerHTML=html;
 }
 document.addEventListener('click',e=>{
@@ -12746,17 +12751,16 @@ function cmpQuick(k){
   if(!add.length){ projToast(CMP.length>=CMPMAX?`Compare holds ${CMPMAX} players`:'Nobody new to add'); return; }
   CMP=CMP.concat(add);
   document.querySelectorAll('button.cmpadd[data-cmp]').forEach(b=>{ const on=cmpHas(b.dataset.cmp); b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
-  drawCmpTray(); drawCardCmp(); drawCmp();
+  drawCmpTray(); drawCardCmp(); if($('dlgCmp')&&$('dlgCmp').open) drawCmp();
 }
-function drawCmpQuick(){
-  const box=$('cmpQuick'); if(!box) return;
+function cmpQuickHtml(){
   const t=meTeam(), mine=!!(t&&S.teams[t]);
   const hasLu=mine&&lineupsOpen()&&Object.values(lineupOf(t).s).some(Boolean);
   const b=(k,l)=>`<button type="button" class="btn ghost" data-cmpq="${k}">${l}</button>`;
-  const html='<span>Quick add:</span>'+(RATERLAST.length?b('top','Top 5 of the list'):'')
+  const btns=(RATERLAST.length?b('top','Top 5 of the list'):'')
     +(hasLu?b('start','My starters'):mine?b('team','My team'):'')
     +(WATCH.length?b('watch','My watch list'):'');
-  if(box.innerHTML!==html) box.innerHTML=html;
+  return btns?`<span class="cmpq">${CMP.length?'Quick add:':''}${btns}</span>`:'';
 }
 function openCmp(){ if($('dlgPlayer')&&$('dlgPlayer').open) closeModal('dlgPlayer'); drawCmp(); openModal('dlgCmp'); }
 /* The player card's compare row (2026-12-15): add or remove him, and open the
@@ -12783,11 +12787,10 @@ function drawCmp(){
   const body=$('cmpBody'); if(!body) return;
   const dl=$('cmpList');
   if(dl&&!dl.dataset.filled){ dl.innerHTML=raterTablePool().map(p=>`<option value="${htmlEsc(p.n)}">`).join(''); dl.dataset.filled='1'; }
-  drawCmpQuick();
   const D=cmpData(), P=D.players, D0='&#8212;';
   $('cmpSub').textContent=`${projSrcLabel()} \u00b7 ${BASISLBL()}`+(D.punting?` \u00b7 punting ${PUNT.map(catLbl).join(', ')}`:'')
     +(P.length<CMPMAX?` \u00b7 room for ${CMPMAX-P.length} more`:'');
-  if(!P.length){ body.innerHTML='<p class="note">Nobody picked yet. Add players by name or with Quick add above, or switch on Compare on the list and tick them.</p>'; return; }
+  if(!P.length){ body.innerHTML='<p class="note">Nobody picked yet. Add players by name above, or switch on Compare on the Players list to tick them or add a group.</p>'; return; }
   /* Best in each row is outlined: the highest z-score (turnovers are already negated). */
   const bestOf=vals=>{ const v=vals.filter(x=>x!=null); if(v.length<2) return null; const m=Math.max(...v); return v.filter(x=>x===m).length===v.length?null:m; };
   const row=(lbl,cells,cls)=>`<tr${cls?` class="${cls}"`:''}><td>${lbl}</td>${cells.join('')}</tr>`;
