@@ -47,7 +47,7 @@ claude.ai/artifact/4pR3ZBQhJScTeeS2waBeFL (Andrew's; ask him for access).
 
 | Tab | Section id | What is on it |
 |---|---|---|
-| **Home** | `v-home` | the landing page: your snapshot (`#homeSnap`), the chat card (`#homeChat`), offseason auction/draft status (`#homeOff`), the preseason card (`#preBox2`), standings (`#realStand`), the 15-day chart (`#chartWrap`), last night's best (`#homeBest`), recent moves (`#homeFeed`) — `drawHome()` |
+| **Home** | `v-home` | the landing page: tonight so far (`#homeTonight`, live only), your snapshot (`#homeSnap`), the chat card (`#homeChat`), offseason auction/draft status (`#homeOff`), the preseason card (`#preBox2`), standings (`#realStand`), the 15-day chart (`#chartWrap`), last night's best (`#homeBest`), recent moves (`#homeFeed`) — `drawHome()` |
 | **My Team** | `v-me` | two sub-views: **Team** `me-team` (the stats-period bar, one table that is the lineup and the roster in season — see 2026-11-13 — with its date bar) and **Standings** `me-stand`; the what-if lab (`#labWrap`, all year since 2026-10-25) and, offseason only, the auction impact card (`#bidWrap`) — `drawMeExtras()` |
 | **League** | `v-league` (group) | sub-views **Standings** `lg-stand` (the default, first), **Clubs** `v-contracts`, **Transactions** `v-log`, **Waivers** `lg-waivers`, **Chat** `v-chat` (its own tab until 2026-11-16; the log scrolls in a 62vh box, unread badge on the League tab and the pill), then pushed right by `.subgap`: **Historical Data** `v-history`, **Cap rules** `v-rules` (also a top tab until 2026-11-16) |
 | **Players** | `v-players` | **one list, no sub-tabs** (2026-11-16): the rater table under a **Ratings / Stats / Last night** switch (`PVIEW`, `ll_pview`, `setPView()`); "Which players" (`#rTeam`) adds Free agents, My team, My watch list, My projections (edited) and each club; every free agent carries the watch star and **Sign**, or **Claim** on waivers (`signCell()`, delegated, also on the player card). Free agents, My projections and Quick sign are retired: their ids route here through `PVALIAS` in `goTab()`; `v-proj`/`v-draft` stay in the DOM, hidden, because boot binds their controls. The dynamic rater's controls are gone (the engine is untouched). Offseason: the free agent classes (`#v-fa`) show under the list |
@@ -3106,6 +3106,20 @@ Tests: `tests/nba.test.js`.
   `drawCardCmp()`), and Compare N players once two are picked. Picks match through
   `canon()` (`cmpHas()`).
 - **Contract view has a sortable PR column** (`data-k="tot"`), following the punts.
+
+## Tonight so far on Home (2026-12-15)
+
+`#homeTonight`, at the top of Home's left column, `drawHomeTonight()` (called from
+`drawHome()`), data from `tonightHome(T)`. The signed-in GM's club only, never the
+commissioner login, and only while `liveWanted()` (games on, not all final) and the
+live blob has the club (`liveTotals()`). **Club totals only, no player lines** (league
+request): roto points tonight and place, before and with tonight added
+(`standingsFor()` both ways, as `liveRace()` does); games in (`GP`), starters playing
+and to come; the nine categories with ▲/▼ and the new place where a category's season
+place moved. **FG% and FT% are rates alone here**, an exception to the volume rule
+below, by league request: a glance card; the Tonight view on My Team has the makes and
+attempts. Rewritten only when its HTML changed. Mockup:
+claude.ai/artifact/9JXG75tQXKeiYChrCnxA2F (B chosen).
 
 ## Pickups elsewhere (2026-12-14)
 
