@@ -3089,18 +3089,22 @@ Tests: `tests/nba.test.js`.
   carries its move from the nine-category rank (`.rkd`, text in CSS `content` so the
   CSV export stays clean) and PR the nine-category PR under it. PR everywhere else
   (`ratings()`) stays on all nine. Hidden while the old dynamic rater is on.
-- **Compare** (`CMP`, up to `CMPMAX` 6, this visit only): a + beside each rank
-  (`button.cmpadd[data-cmp]`), a tray (`#rCmpTray`) and `#dlgCmp` (`drawCmp()`): the
-  players side by side on the same period, basis and punts — club, position, games,
-  missed, each category's number and z-score (best of the group outlined), PR and
-  rank (and the nine-category ones when punting), salary, injury. Players can be
-  added by name in the dialog.
-  The list's button is a small amber-outlined **+** (a wider "+ Compare" widened the
-  table and was reverted); the rank head reads "+ Compare" over the # on one line (`.cmph`, set in
-  `drawDynBox()`), and an empty tray shows a hint. **The player card has the same** (`[data-cardcmp]`, `cardCmpHtml()`,
-  `drawCardCmp()`): Add to compare, and Compare N players once two are picked,
-  which closes the card and opens the table. Picks match through `canon()`
-  (`cmpHas()`), so the card's spelling and the list's are one player.
+- **Compare** (`CMP`, up to `CMPMAX` 6, this visit only). **A Compare switch** beside the
+  view toggle (`#rCmpTog`, `CMPON`, `setCmpOn()`): off, the table is exactly as it was
+  (no control in it: a + on every row widened the rank column 40 → 74px and pushed PR
+  off the edge, 2026-12-15); on, each rank carries a tick box (`button.cmpadd[data-cmp]`)
+  and the tray (`#rCmpTray`, after the table, sticky to the bottom, above the tab bar on a
+  phone) lists the picks with Compare N, Clear and Done. The tray stays while anyone is
+  picked. `#dlgCmp` (`drawCmp()`): the players side by side on the same period, basis and
+  punts — club, position, games, missed, each category's number and z-score (best of the
+  group outlined), PR and rank (and the nine-category ones when punting), salary,
+  injury; full screen on a phone. Add by name, or **Quick add** (`drawCmpQuick()`,
+  `cmpQuick()`): Top 5 of the list (`RATERLAST`, the list as filtered and sorted), My
+  starters (My team when no lineup), My watch list. Mockups of the options:
+  claude.ai/artifact/UVYC88akvan7PRFtaDL45Q (A, the switch, was chosen).
+  **The player card has Add to compare** (`[data-cardcmp]`, `cardCmpHtml()`,
+  `drawCardCmp()`), and Compare N players once two are picked. Picks match through
+  `canon()` (`cmpHas()`).
 - **Contract view has a sortable PR column** (`data-k="tot"`), following the punts.
 
 ## Pickups elsewhere (2026-12-14)
