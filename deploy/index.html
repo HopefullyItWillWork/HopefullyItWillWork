@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-15.10">
+<meta name="ll-build" content="2026-12-15.11">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -16066,7 +16066,7 @@ function treatRun(){
     g.fillStyle='rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(-CW*.16,-CH*.2,CW*.13,CH*.08,-.4,0,Math.PI*2); g.fill();
     g.restore(); };
   /* The box: an orange carton with a brown band and its own plain label. */
-  const BW=Math.min(W*.42,460*S), BH=BW*.62;
+  const BW=Math.min(W*(W<700?.52:.42),460*S), BH=BW*.62, VS=Math.min(1,W/900);
   const box=(g)=>{
     g.fillStyle='#F26A0E'; g.strokeStyle='#5A2A12'; g.lineWidth=3;
     g.beginPath(); g.roundRect?g.roundRect(-BW/2,-BH/2,BW,BH,8):g.rect(-BW/2,-BH/2,BW,BH); g.fill(); g.stroke();
@@ -16078,7 +16078,7 @@ function treatRun(){
       g.fillStyle=c; g.beginPath(); g.ellipse(i*BH*.2,BH*.33,BH*.08,BH*.06,0,0,Math.PI*2); g.fill(); });
   };
   const reduce=matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const N=Math.round(Math.min(900,(W*H)/1400));
+  const N=Math.round(Math.min(2200,(W*H)/450));
   const land=(cx,c,r)=>{                     // settle into the pile, sliding downhill
     let b=Math.max(0,Math.min(NB-1,Math.round(cx/BIN)));
     for(let i=0;i<40;i++){ const l=b>0?hts[b-1]:1e9, rr=b<NB-1?hts[b+1]:1e9;
@@ -16093,17 +16093,17 @@ function treatRun(){
     for(let i=0;i<N;i++) land(W*.5+(Math.random()-.5)*W*.7*Math.random(),pick(),Math.random()*6);
     x.drawImage(pile,0,0,W,H); setTimeout(end,30000); return;
   }
-  const bx0=W*.5, by0=H*.24, falling=[]; let spawned=0, t0=performance.now();
+  const POUR=14, bx0=W*(W<700?.72:.62), by0=H*.26, falling=[]; let spawned=0, t0=performance.now();
   const frame=now=>{
     const t=(now-t0)/1000;
     let ang=0, bx=bx0, by=by0, ba=1;
     if(t<.7){ by=-BH+(by0+BH)*(1-Math.pow(1-t/.7,3)); }          // drops in
-    else if(t<1.4) ang=-(Math.PI*.72)*((t-.7)/.7);                  // tips over
-    else ang=-Math.PI*.72+Math.sin(t*9)*.04;                        // shaking out
-    if(t>8) ba=Math.max(0,1-(t-8)/.8);
-    const mx=bx+Math.cos(ang-Math.PI/2)*BH*.5, my=by+Math.sin(ang-Math.PI/2)*BH*.5;   // the opening
-    if(t>1.2&&t<7.5){ const want=Math.min(N,Math.round(N*((t-1.2)/5.6))); 
-      while(spawned<want){ spawned++; falling.push({x:mx+(Math.random()-.5)*BW*.5,y:my,vx:-60-Math.random()*160+(Math.random()-.5)*120,vy:-40+Math.random()*80,r:Math.random()*6,vr:(Math.random()-.5)*8,c:pick()}); } }
+    else if(t<1.4) ang=-.42*((t-.7)/.7);                            // tips toward its left end
+    else ang=-.42+Math.sin(t*9)*.035;                               // shaking out
+    if(t>POUR+1.2) ba=Math.max(0,1-(t-POUR-1.2)/.8);
+    const mx=bx-Math.cos(ang)*BW*.5, my=by-Math.sin(ang)*BW*.5;     // the opening: the box's left side
+    if(t>1.3&&t<POUR){ const want=Math.min(N,Math.round(N*((t-1.3)/(POUR-1.5))));
+      while(spawned<want){ spawned++; falling.push({x:mx-Math.random()*6,y:my+(Math.random()-.5)*BH*.6,vx:(-90-Math.random()*150)*VS,vy:-30+Math.random()*70,r:Math.random()*6,vr:(Math.random()-.5)*8,c:pick()}); } }
     const dt=1/60;
     for(let i=falling.length-1;i>=0;i--){ const f=falling[i];
       f.vy+=1400*dt; f.x+=f.vx*dt; f.y+=f.vy*dt; f.r+=f.vr*dt;
@@ -16113,10 +16113,10 @@ function treatRun(){
     x.clearRect(0,0,W,H); x.drawImage(pile,0,0,W,H);
     falling.forEach(f=>candy(x,f.x,f.y,f.r,f.c));
     if(ba>0){ x.save(); x.globalAlpha=ba; x.translate(bx,by); x.rotate(ang); box(x); x.restore(); }
-    if(t<9||falling.length) requestAnimationFrame(frame);
+    if(t<POUR+2.2||falling.length) requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
-  setTimeout(end,31500);
+  setTimeout(end,(POUR+31)*1000);   // the pile stays 30 seconds after the pour
 }
 function treatCheck(){ if(treatFor()) treatRun(); }
 setTimeout(treatCheck,2500);
