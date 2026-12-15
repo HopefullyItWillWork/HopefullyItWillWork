@@ -3107,6 +3107,17 @@ Tests: `tests/nba.test.js`.
   `canon()` (`cmpHas()`).
 - **Contract view has a sortable PR column** (`data-k="tot"`), following the punts.
 
+## Stat filters on the Players list (2026-12-15)
+
+`#rSF`, under the punt bar: pick a stat, "at least" or "at most" and a value; each
+filter is a chip (`drawSFBar()`), all must hold (`sfPass()`). `SFILT`, kept in
+`ll_sfilt`, at most 12; a second filter on the same stat and direction replaces the
+first. Stats: the nine, FGA, FTA, MIN, Games, PR (`RSFKEYS`; `SFKEYS` is the stat
+correction form's). Values follow the stats period and **Per game / Totals**
+(`sfVal()`: totals scale by games, MIN stays per game); FG% and FT% are typed in
+percent (50 = 50%). A man with no line fails every filter. **It filters only**: the
+field is still rated as a whole, like search and club.
+
 ## Tonight so far on Home (2026-12-15)
 
 `#homeTonight`, at the top of Home's left column, `drawHomeTonight()` (called from

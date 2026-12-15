@@ -4805,6 +4805,21 @@ const ok = (name, cond, extra='') => { ran++; if(cond) console.log('  PASS  '+na
     CS.teams[A].r=keepA; CS.cfg.phase=keepPh; CS.cfg.cap=keepCap;
   }
 
+  console.log('\n== stat filters on the Players list ==');
+  {
+    const sv=g('sfVal'), sp=g('sfPass');
+    const p={n:'X',g:10,tot:1.5,s:{PTS:12.5,TRB:6,AST:3,P3:2,STL:1,BLK:0.5,TOV:2,FG:5,FGA:10,FT:2,FTA:4,MP:30}};
+    ok('PTS per game', sv(p,'PTS','pg')===12.5);
+    ok('PTS on totals is per game times games', sv(p,'PTS','tot')===125);
+    ok('FG% is in percent', Math.abs(sv(p,'FG','pg')-50)<1e-9);
+    ok('MIN stays per game on totals', sv(p,'MP','tot')===30);
+    ok('12+ points and 50%+ passes', sp(p,'pg',[{k:'PTS',op:'ge',v:12},{k:'FG',op:'ge',v:50}]));
+    ok('13+ points fails', !sp(p,'pg',[{k:'PTS',op:'ge',v:13}]));
+    ok('at most 2 TO passes on the line', sp(p,'pg',[{k:'TO',op:'le',v:2}]));
+    ok('no line fails any filter', !sp({n:'Y',g:0,s:null},'pg',[{k:'PTS',op:'le',v:99}]));
+    ok('no filters passes everyone', sp({n:'Y',s:null},'pg',[]));
+  }
+
   console.log('\n== no stray alerts ==');
   ok('nothing alerted', ctx.__alerts.length===0, JSON.stringify(ctx.__alerts));
 
