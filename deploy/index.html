@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-15.1">
+<meta name="ll-build" content="2026-12-15.2">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -828,11 +828,14 @@ color:#fff;font:700 var(--t1)/17px var(--body);text-align:center;vertical-align:
 .rkd.up{color:var(--space,#55A67A)}.rkd.dn{color:var(--tax,#C9553F)}.rkd.eq{color:var(--dim)}
 td.punted{opacity:.45}
 .wasp{display:block;font-family:var(--mono);font-size:var(--t1);color:var(--dim);font-weight:400}
-button.cmpadd{background:var(--soft);color:var(--softtx);border:0;border-radius:var(--r-s);width:20px;height:20px;
-  padding:0;margin-right:5px;cursor:pointer;font-size:var(--t2);line-height:20px;vertical-align:middle}
-button.cmpadd::before{content:"+"}
+button.cmpadd{background:var(--panel);color:var(--amber);border:1.5px solid var(--amber);border-radius:var(--r-s);height:22px;
+  padding:0 7px;margin-right:6px;cursor:pointer;font-size:var(--t1);font-weight:600;line-height:19px;vertical-align:middle;white-space:nowrap}
+button.cmpadd:hover{background:var(--amber);color:var(--ink)}
+.cmphint{font-size:var(--t1);color:var(--dim);margin:4px 0}
+.cardcmp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+button.cmpadd::before{content:"+ Compare"}
 button.cmpadd.on{background:var(--amber);color:var(--ink)}
-button.cmpadd.on::before{content:"\2713"}
+button.cmpadd.on::before{content:"\2713  Compare"}
 .cmptray{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0;padding:8px 10px;
   background:var(--panel2);border-radius:var(--r-l)}
 .cmptray .chip{display:inline-flex;align-items:center;gap:4px;background:var(--soft);color:var(--chalk);
@@ -8470,6 +8473,7 @@ function openPlayerCard(name){
   const wb=isFreeAgent(name)||isWatched(name)?watchBtn(name):'';
   const sc=signCell(name);
   box.innerHTML=headshot(name,'lg')+(wb||sc?`<div class="watchrow">${wb}${wb?`<span>${isWatched(name)?'On your watch list':'Watch this free agent'}</span>`:''}${sc?`<span class="cardsign">${sc}</span>`:''}</div>`:'')
+    +`<div class="cardcmp" data-cardcmp="${htmlEsc(name)}">${cardCmpHtml(name)}</div>`
     +injLine(name)+buzzLine(name)+`<div data-missline="${htmlEsc(name)}"></div>`+playerCard(name)
     +`<div class="gchart" data-gchart="${htmlEsc(name)}" style="margin-top:16px"></div>`;
   wirePlayerCard(box);
@@ -12549,7 +12553,7 @@ function drawRater(){
   drawPuntBar(puntView);
   drawCmpTray();
   const rkCell=p=>{
-    const b=CMP.includes(p.n), btn=`<button type="button" class="cmpadd${b?' on':''}" data-cmp="${htmlEsc(p.n)}" aria-label="Compare" title="${b?'Remove from':'Add to'} compare"></button>`;
+    const b=cmpHas(p.n), btn=`<button type="button" class="cmpadd${b?' on':''}" data-cmp="${htmlEsc(p.n)}" aria-label="Compare" title="${b?'Remove from':'Add to'} compare"></button>`;
     if(!punting||!p.rk) return `<td class="l">${btn}${p.rk??'&#8212;'}</td>`;
     const o=BASE.get(p.n), d=o?o.rk-p.rk:null;
     const dd=d==null?'':`<span class="rkd ${d>0?'up':d<0?'dn':'eq'}" data-d="${d>0?'\u25b2'+d:d<0?'\u25bc'+(-d):'='}" title="${o?'Rank on all nine: '+o.rk:''}"></span>`;
@@ -12678,19 +12682,20 @@ document.addEventListener('click',e=>{
    visit only. */
 const CMPMAX=6;
 var CMP=[];
+const cmpHas=n=>CMP.some(x=>x===n||canon(x)===canon(n));
 function cmpToggle(n){
-  if(CMP.includes(n)) CMP=CMP.filter(x=>x!==n);
+  if(cmpHas(n)) CMP=CMP.filter(x=>!(x===n||canon(x)===canon(n)));
   else if(CMP.length<CMPMAX) CMP=CMP.concat(n);
   else { projToast(`Compare holds ${CMPMAX} players`); return; }
   document.querySelectorAll('button.cmpadd[data-cmp]').forEach(b=>{
-    const on=CMP.includes(b.dataset.cmp); b.classList.toggle('on',on); b.title=(on?'Remove from':'Add to')+' compare'; });
-  drawCmpTray();
+    const on=cmpHas(b.dataset.cmp); b.classList.toggle('on',on); b.title=(on?'Remove from':'Add to')+' compare'; });
+  drawCmpTray(); drawCardCmp();
   if($('dlgCmp')&&$('dlgCmp').open) drawCmp();
 }
 function drawCmpTray(){
   const box=$('rCmpTray'); if(!box) return;
-  box.hidden=!CMP.length;
-  const html=!CMP.length?'':`<span class="plbl">Compare</span>`+CMP.map(n=>`<span class="chip">${htmlEsc(n)}<button type="button" data-cmprm="${htmlEsc(n)}" aria-label="Remove ${htmlEsc(n)}">&times;</button></span>`).join('')
+  box.hidden=false;
+  const html=!CMP.length?'<p class="cmphint">Press <b>+ Compare</b> beside players to see them side by side.</p>':`<span class="plbl">Compare</span>`+CMP.map(n=>`<span class="chip">${htmlEsc(n)}<button type="button" data-cmprm="${htmlEsc(n)}" aria-label="Remove ${htmlEsc(n)}">&times;</button></span>`).join('')
     +`<button type="button" class="btn" data-cmpopen="1"${CMP.length<2?' disabled title="Pick at least two"':''}>Compare ${CMP.length}</button>`
     +`<button type="button" class="btn ghost" data-cmpclear="1">Clear</button>`;
   if(box.innerHTML!==html) box.innerHTML=html;
@@ -12699,10 +12704,22 @@ document.addEventListener('click',e=>{
   if(!e.target||!e.target.closest) return;
   const a=e.target.closest('button[data-cmp]'); if(a){ e.preventDefault(); cmpToggle(a.dataset.cmp); return; }
   const r=e.target.closest('[data-cmprm]'); if(r){ cmpToggle(r.dataset.cmprm); return; }
-  if(e.target.closest('[data-cmpclear]')){ CMP=[]; drawCmpTray(); document.querySelectorAll('button.cmpadd.on').forEach(b=>b.classList.remove('on')); return; }
+  if(e.target.closest('[data-cmpclear]')){ CMP=[]; drawCmpTray(); drawCardCmp(); document.querySelectorAll('button.cmpadd.on').forEach(b=>b.classList.remove('on')); return; }
   if(e.target.closest('[data-cmpopen]')) openCmp();
 });
-function openCmp(){ drawCmp(); openModal('dlgCmp'); }
+function openCmp(){ if($('dlgPlayer')&&$('dlgPlayer').open) closeModal('dlgPlayer'); drawCmp(); openModal('dlgCmp'); }
+/* The player card's compare row (2026-12-15): add or remove him, and open the
+   comparison once there are two. Redrawn whenever the picks change. */
+function cardCmpHtml(name){
+  const on=cmpHas(name), n=htmlEsc(name);
+  return `<button type="button" class="btn ${on?'':'ghost '}cmpcard" data-cmp="${n}">${on?'\u2713 In compare':'+ Add to compare'}</button>`
+    +(CMP.length>=2?`<button type="button" class="btn" data-cmpopen="1">Compare ${CMP.length} players</button>`:'')
+    +(CMP.length?`<span class="cmphint">${CMP.length} of ${CMPMAX} picked</span>`:'');
+}
+function drawCardCmp(){
+  const box=document.querySelector('#dlgPlayerBody [data-cardcmp]'); if(!box) return;
+  const h=cardCmpHtml(box.dataset.cardcmp); if(box.innerHTML!==h) box.innerHTML=h;
+}
 /* One player's line for the compare table, from the same scoring the list uses. */
 function cmpData(){
   const basis=raterBasis(), pool=raterTablePool(), opts=raterOpts();
@@ -12756,11 +12773,11 @@ function cmpAddTyped(){
   const hit=pool.find(p=>p.n===v)||pool.find(p=>canon(p.n)===canon(v))||pool.find(p=>comboNorm(p.n)===comboNorm(v));
   if(!hit){ projToast(`No player called ${v}`); return; }
   inp.value='';
-  if(!CMP.includes(hit.n)) cmpToggle(hit.n);
+  if(!cmpHas(hit.n)) cmpToggle(hit.n);
 }
 if($('cmpAddBtn')) $('cmpAddBtn').onclick=cmpAddTyped;
 if($('cmpSearch')) $('cmpSearch').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); setTimeout(cmpAddTyped,0); } });
-if($('cmpClear')) $('cmpClear').onclick=()=>{ CMP=[]; document.querySelectorAll('button.cmpadd.on').forEach(b=>b.classList.remove('on')); drawCmpTray(); drawCmp(); };
+if($('cmpClear')) $('cmpClear').onclick=()=>{ CMP=[]; document.querySelectorAll('button.cmpadd.on').forEach(b=>b.classList.remove('on')); drawCmpTray(); drawCardCmp(); drawCmp(); };
 ['rSearch','rTeam','rPos'].forEach(id=>$(id).oninput=drawRater);
 if($('rBasis')) $('rBasis').onchange=e=>setPrBasis(e.target.value);
 if($('pjResetR')) $('pjResetR').onclick=()=>$('pjReset').click();

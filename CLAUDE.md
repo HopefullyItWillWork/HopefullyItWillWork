@@ -3095,6 +3095,11 @@ Tests: `tests/nba.test.js`.
   missed, each category's number and z-score (best of the group outlined), PR and
   rank (and the nine-category ones when punting), salary, injury. Players can be
   added by name in the dialog.
+  The list's button reads **+ Compare** (amber outline) and an empty tray shows a
+  hint. **The player card has the same** (`[data-cardcmp]`, `cardCmpHtml()`,
+  `drawCardCmp()`): Add to compare, and Compare N players once two are picked,
+  which closes the card and opens the table. Picks match through `canon()`
+  (`cmpHas()`), so the card's spelling and the list's are one player.
 - **Contract view has a sortable PR column** (`data-k="tot"`), following the punts.
 
 ## Pickups elsewhere (2026-12-14)
