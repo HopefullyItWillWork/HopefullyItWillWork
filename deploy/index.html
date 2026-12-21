@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-15.8">
+<meta name="ll-build" content="2026-12-21.1">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -129,6 +129,24 @@ body{transition:background-color .18s ease,color .18s ease}
 /* The league mark: a question mark whose dot is a basketball, from logo.svg.
    Drawn in the theme's own amber and ink so it follows the light theme too. */
 .brandwrap{display:flex;align-items:center;gap:9px}
+/* Christmas, Dec 21-30 (html.xmas, holidayApply()): lights hanging from the masthead,
+   a Santa hat on the mark, light snow. Nothing takes a click or covers a control. */
+html.xmas .mast{box-shadow:0 1px 0 #1d6b3a}
+.xlights{position:absolute;left:0;right:0;bottom:-13px;height:22px;pointer-events:none;z-index:1;overflow:hidden}
+.xlights svg{position:absolute;inset:0;width:100%;height:100%}
+.xlights i{position:absolute;top:7px;width:8px;height:12px;margin-left:-4px;border-radius:50% 50% 45% 45%;
+  background:var(--b);box-shadow:0 0 7px 2px var(--b);animation:xtw 2.4s ease-in-out infinite;animation-delay:var(--d)}
+.xlights i::before{content:"";position:absolute;left:2px;top:-3px;width:4px;height:4px;background:#2b3a2e;border-radius:1px}
+@keyframes xtw{0%,100%{opacity:1}50%{opacity:.35;box-shadow:0 0 2px 0 var(--b)}}
+.brandwrap{position:relative}
+.xhat{position:absolute;left:-7px;top:-9px;width:30px;height:24px;pointer-events:none;transform:rotate(-18deg)}
+.xchip{font-family:var(--body);font-size:var(--t1);color:#fff;background:#B3202A;border-radius:var(--r-s);padding:2px 7px;white-space:nowrap}
+#xsnow{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:45;opacity:.75}
+.xlights b{position:absolute;top:5px;width:0;height:0;margin-left:-7px;border-left:7px solid transparent;border-right:7px solid transparent;border-top:12px solid var(--b)}
+.xchip.ny{background:#2E2A6B;color:#F2C744}
+html.ny .mast{box-shadow:0 1px 0 #B8962E}
+@media (max-width:640px){ .xchip{display:none} html.xmas .mast,html.ny .mast{position:relative} }
+@media (prefers-reduced-motion: reduce){ .xlights i{animation:none} }
 .mark{width:26px;height:32px;flex:none}
 .brand{font-family:var(--disp);font-weight:700;font-size:var(--t5);letter-spacing:.005em;line-height:1;color:var(--chalk)}
 .brand::after{content:'';display:block;height:2px;width:34px;background:var(--amber);margin-top:5px}
@@ -15974,6 +15992,173 @@ async function checkVersion(){
   }catch(e){}
 }
 if($('updGo')) $('updGo').onclick=()=>location.reload();
+/* ---- Holidays (2026-12-15) ------------------------------------------------
+   By league date, all click-through and clear of the controls:
+   Christmas, Dec 21-30 (html.xmas): lights along the masthead, a Santa hat on the
+   mark, a "Merry Christmas" chip, light snow.
+   New Year, Dec 31-Jan 1 (html.ny): gold and silver bunting, a party hat, a "Happy
+   New Year <year>" chip, sparse confetti and now and then a small firework up top. */
+const xmasDay=d=>{ const k=String(d||'').slice(5); return k>='12-21'&&k<='12-30'; };   // until New Year takes over
+const nyDay=d=>['12-31','01-01'].includes(String(d||'').slice(5));
+function holidayKind(d){ return xmasDay(d)?'xmas':nyDay(d)?'ny':''; }
+function nyYear(d){ const y=+String(d).slice(0,4); return String(d).slice(5)==='12-31'?y+1:y; }
+let XSNOW=null, HOLI='';
+function holidayApply(force){
+  if(!REALDOM) return;
+  const d=dayKey(), kind=typeof force==='string'?force:force===true?'xmas':force===false?'':holidayKind(d);
+  if(kind!==HOLI){ document.querySelectorAll('.xlights,.xhat,.xchip,#xsnow').forEach(n=>n.remove());
+    if(XSNOW){ cancelAnimationFrame(XSNOW); XSNOW=null; } HOLI=kind; }
+  document.documentElement.classList.toggle('xmas',kind==='xmas');
+  document.documentElement.classList.toggle('ny',kind==='ny');
+  if(!kind) return;
+  const mast=$('mast'), bw=document.querySelector('.brandwrap');
+  if(mast&&!mast.querySelector('.xlights')){
+    const L=document.createElement('div'); L.className='xlights'; L.setAttribute('aria-hidden','true'); mast.appendChild(L); xmasLights(); }
+  if(bw&&!bw.querySelector('.xhat')){
+    bw.insertAdjacentHTML('afterbegin',kind==='xmas'
+      ?'<svg class="xhat" viewBox="0 0 30 24" aria-hidden="true"><path d="M3 19 Q10 2 22 4 Q27 6 26 12 L24 12 Q22 8 18 9 Q13 11 12 19 Z" fill="#C8202B"/><rect x="1" y="17" width="15" height="5" rx="2.5" fill="#fff"/><circle cx="25" cy="13" r="3.2" fill="#fff"/></svg>'
+      :'<svg class="xhat ny" viewBox="0 0 30 26" aria-hidden="true"><path d="M5 23 L15 3 L25 23 Z" fill="#2E2A6B"/><path d="M8.5 16 L21.5 16 M11 11 L19 11 M6.5 20.5 L23.5 20.5" stroke="#F2C744" stroke-width="2"/><circle cx="15" cy="3" r="3" fill="#F2C744"/><path d="M4 24 Q15 21 26 24" stroke="#C9CED6" stroke-width="2.5" fill="none"/></svg>');
+    bw.insertAdjacentHTML('beforeend',`<span class="xchip${kind==='ny'?' ny':''}">${kind==='xmas'?'Merry Christmas':'Happy New Year '+nyYear(d)}</span>`); }
+  if(!document.getElementById('xsnow')&&!(matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)) xmasSnow(kind);
+}
+function xmasLights(){
+  const L=document.querySelector('.xlights'); if(!L) return;
+  const W=L.clientWidth||innerWidth, gap=40, n=Math.ceil(W/gap)+1;
+  let path='M0 4', bits='';
+  if(HOLI==='ny'){                                   // bunting: gold, silver, midnight
+    const C=['#F2C744','#C9CED6','#2E2A6B'];
+    for(let i=0;i<n;i++){ const x=i*gap; path+=` Q${x+gap/2} 10 ${x+gap} 4`;
+      bits+=`<b style="left:${x+gap/2}px;--b:${C[i%3]}"></b>`; }
+    L.innerHTML=`<svg preserveAspectRatio="none" viewBox="0 0 ${W} 22"><path d="${path}" fill="none" stroke="#B8962E" stroke-width="1.2"/></svg>`+bits;
+    return;
+  }
+  const C=['#FF3B3B','#3BD16F','#FFD23B','#3BA4FF','#FF8A3B'];
+  for(let i=0;i<n;i++){ const x=i*gap; path+=` Q${x+gap/2} 12 ${x+gap} 4`;
+    bits+=`<i style="left:${x+gap/2}px;--b:${C[i%C.length]};--d:${(i%7)*.33}s"></i>`; }
+  L.innerHTML=`<svg preserveAspectRatio="none" viewBox="0 0 ${W} 22"><path d="${path}" fill="none" stroke="#2b3a2e" stroke-width="1.5"/></svg>`+bits;
+}
+/* Snow at Christmas; at New Year confetti, and a small firework near the top every
+   few seconds, faint and short. */
+function xmasSnow(kind){
+  const cv=document.createElement('canvas'); cv.id='xsnow'; cv.setAttribute('aria-hidden','true'); document.body.appendChild(cv);
+  const g=cv.getContext('2d'); let W=0,H=0;
+  const size=()=>{ W=cv.width=innerWidth; H=cv.height=innerHeight; }; size();
+  const ny=kind==='ny', CF=['#F2C744','#C9CED6','#E2554F','#4F8FE2','#7BD389'];
+  const F=Array.from({length:Math.round(Math.min(ny?45:60,innerWidth/(ny?28:22)))},()=>({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2.2,
+    v:(ny?.5:.25)+Math.random()*.55,w:Math.random()*6,a:Math.random()*6,c:CF[Math.floor(Math.random()*CF.length)]}));
+  const sparks=[]; let next=performance.now()+1500;
+  const step=now=>{ if(!document.getElementById('xsnow')) return;
+    g.clearRect(0,0,W,H);
+    F.forEach(f=>{ f.y+=f.v; f.w+=.01; f.x+=Math.sin(f.w)*.3; f.a+=.05; if(f.y>H+4){ f.y=-4; f.x=Math.random()*W; }
+      if(ny){ g.save(); g.translate(f.x,f.y); g.rotate(f.a); g.fillStyle=f.c; g.fillRect(-f.r*1.4,-f.r*.6,f.r*2.8,f.r*1.2); g.restore(); }
+      else{ g.fillStyle='rgba(255,255,255,.9)'; g.beginPath(); g.arc(f.x,f.y,f.r,0,Math.PI*2); g.fill(); } });
+    if(ny){
+      if(now>next){ next=now+3500+Math.random()*4000;
+        const cx=W*(.1+Math.random()*.8), cy=90+Math.random()*Math.min(160,H*.2), c=CF[Math.floor(Math.random()*CF.length)];
+        for(let i=0;i<46;i++){ const an=i/46*Math.PI*2, sp=1.2+Math.random()*1.6; sparks.push({x:cx,y:cy,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,l:1,c}); } }
+      for(let i=sparks.length-1;i>=0;i--){ const p=sparks[i]; p.x+=p.vx; p.y+=p.vy; p.vy+=.03; p.vx*=.985; p.l-=.014;
+        if(p.l<=0){ sparks.splice(i,1); continue; }
+        g.globalAlpha=p.l*.8; g.fillStyle=p.c; g.beginPath(); g.arc(p.x,p.y,1.6,0,Math.PI*2); g.fill(); }
+      g.globalAlpha=1;
+    }
+    XSNOW=requestAnimationFrame(step); };
+  window.addEventListener('resize',()=>{ if(document.getElementById('xsnow')) size(); });
+  XSNOW=requestAnimationFrame(step);
+}
+if(REALDOM) window.addEventListener('resize',()=>{ if(document.querySelector('.xlights')) xmasLights(); });
+setTimeout(holidayApply,500);
+setInterval(holidayApply,60000);
+/* Holiday treat: on Dec 24 and Jan 1, the first time that day that one club opens
+   the page in a browser, a box of candy pours a pile onto the screen for 30 seconds.
+   It sits over the page and takes no clicks; then it fades away. */
+function treatFor(){
+  try{
+    if(!REALDOM||!me) return false;
+    const c='A. Daman';
+    if(me!==c&&me!==renamedTo(c)) return false;
+    const d=dayKey();
+    if(!['12-24','01-01'].includes(d.slice(5))) return false;
+    const k='ll_tr_'+d; if(localStorage.getItem(k)) return false;
+    localStorage.setItem(k,'1'); return true;
+  }catch(e){ return false; }
+}
+function treatRun(){
+  if(document.getElementById('treatCv')) return;
+  const dpr=Math.min(2,window.devicePixelRatio||1), W=innerWidth, H=innerHeight;
+  const cv=document.createElement('canvas'); cv.id='treatCv';
+  cv.width=W*dpr; cv.height=H*dpr;
+  cv.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;z-index:2147483000;pointer-events:none;transition:opacity 1.2s';
+  document.body.appendChild(cv);
+  const x=cv.getContext('2d'); x.scale(dpr,dpr);
+  const pile=document.createElement('canvas'); pile.width=cv.width; pile.height=cv.height;
+  const px=pile.getContext('2d'); px.scale(dpr,dpr);
+  const S=Math.max(.6,Math.min(1.25,W/1100));
+  const CW=26*S, CH=19*S, BIN=CW*.45, NB=Math.ceil(W/BIN)+1, hts=new Float32Array(NB);
+  const COL=[['#F47A1F','#FFB070','#B4500E'],['#F47A1F','#FFB070','#B4500E'],['#F6D21E','#FFF1A0','#B99A0C'],['#4B2420','#8A5A52','#2A120F']];
+  const candy=(g,cx,cy,r,c)=>{
+    g.save(); g.translate(cx,cy); g.rotate(r);
+    const gr=g.createRadialGradient(-CW*.18,-CH*.22,1,0,0,CW*.6);
+    gr.addColorStop(0,c[1]); gr.addColorStop(.45,c[0]); gr.addColorStop(1,c[2]);
+    g.fillStyle=gr; g.beginPath(); g.ellipse(0,0,CW/2,CH/2,0,0,Math.PI*2); g.fill();
+    g.fillStyle='rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(-CW*.16,-CH*.2,CW*.13,CH*.08,-.4,0,Math.PI*2); g.fill();
+    g.restore(); };
+  /* The box: an orange carton with a brown band and its own plain label. */
+  const BW=Math.min(W*(W<700?.52:.42),460*S), BH=BW*.62, VS=Math.min(1,W/900);
+  const box=(g)=>{
+    g.fillStyle='#F26A0E'; g.strokeStyle='#5A2A12'; g.lineWidth=3;
+    g.beginPath(); g.roundRect?g.roundRect(-BW/2,-BH/2,BW,BH,8):g.rect(-BW/2,-BH/2,BW,BH); g.fill(); g.stroke();
+    g.fillStyle='#4B2420'; g.fillRect(-BW/2+3,-BH*.16,BW-6,BH*.34);
+    g.textAlign='center'; g.textBaseline='middle';
+    g.fillStyle='#FFE6C2'; g.font=`700 ${BH*.09}px Arial, sans-serif`; g.fillText('PEANUT BUTTER CANDY',0,-BH*.32);
+    g.fillStyle='#F6D21E'; g.font=`900 ${BH*.24}px Arial Black, Arial, sans-serif`; g.fillText('PIECES',0,BH*.01);
+    [['#F6D21E',-1.5],['#F47A1F',-.5],['#4B2420',.5],['#F47A1F',1.5]].forEach(([c,i])=>{
+      g.fillStyle=c; g.beginPath(); g.ellipse(i*BH*.2,BH*.33,BH*.08,BH*.06,0,0,Math.PI*2); g.fill(); });
+  };
+  const reduce=matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const N=Math.round(Math.min(2200,(W*H)/450));
+  const land=(cx,c,r)=>{                     // settle into the pile, sliding downhill
+    let b=Math.max(0,Math.min(NB-1,Math.round(cx/BIN)));
+    for(let i=0;i<40;i++){ const l=b>0?hts[b-1]:1e9, rr=b<NB-1?hts[b+1]:1e9;
+      if(l<hts[b]-CH*.5&&l<=rr) b--; else if(rr<hts[b]-CH*.5) b++; else break; }
+    const y=H-hts[b]-CH*.45;
+    candy(px,b*BIN+(Math.random()-.5)*BIN,y,r,c);
+    hts[b]+=CH*.42; if(b>0) hts[b-1]+=CH*.16; if(b<NB-1) hts[b+1]+=CH*.16;
+  };
+  const pick=()=>COL[Math.floor(Math.random()*COL.length)];
+  const end=()=>{ cv.style.opacity='0'; setTimeout(()=>cv.remove(),1300); };
+  if(reduce){
+    for(let i=0;i<N;i++) land(W*.5+(Math.random()-.5)*W*.7*Math.random(),pick(),Math.random()*6);
+    x.drawImage(pile,0,0,W,H); setTimeout(end,30000); return;
+  }
+  const POUR=14, bx0=W*(W<700?.72:.62), by0=H*.26, falling=[]; let spawned=0, t0=performance.now();
+  const frame=now=>{
+    const t=(now-t0)/1000;
+    let ang=0, bx=bx0, by=by0, ba=1;
+    if(t<.7){ by=-BH+(by0+BH)*(1-Math.pow(1-t/.7,3)); }          // drops in
+    else if(t<1.4) ang=-.42*((t-.7)/.7);                            // tips toward its left end
+    else ang=-.42+Math.sin(t*9)*.035;                               // shaking out
+    if(t>POUR+1.2) ba=Math.max(0,1-(t-POUR-1.2)/.8);
+    const mx=bx-Math.cos(ang)*BW*.5, my=by-Math.sin(ang)*BW*.5;     // the opening: the box's left side
+    if(t>1.3&&t<POUR){ const want=Math.min(N,Math.round(N*((t-1.3)/(POUR-1.5))));
+      while(spawned<want){ spawned++; falling.push({x:mx-Math.random()*6,y:my+(Math.random()-.5)*BH*.6,vx:(-90-Math.random()*150)*VS,vy:-30+Math.random()*70,r:Math.random()*6,vr:(Math.random()-.5)*8,c:pick()}); } }
+    const dt=1/60;
+    for(let i=falling.length-1;i>=0;i--){ const f=falling[i];
+      f.vy+=1400*dt; f.x+=f.vx*dt; f.y+=f.vy*dt; f.r+=f.vr*dt;
+      if(f.x<CW/2){ f.x=CW/2; f.vx=Math.abs(f.vx)*.4; } if(f.x>W-CW/2){ f.x=W-CW/2; f.vx=-Math.abs(f.vx)*.4; }
+      const b=Math.max(0,Math.min(NB-1,Math.round(f.x/BIN)));
+      if(f.y>=H-hts[b]-CH*.45){ land(f.x,f.c,f.r); falling.splice(i,1); } }
+    x.clearRect(0,0,W,H); x.drawImage(pile,0,0,W,H);
+    falling.forEach(f=>candy(x,f.x,f.y,f.r,f.c));
+    if(ba>0){ x.save(); x.globalAlpha=ba; x.translate(bx,by); x.rotate(ang); box(x); x.restore(); }
+    if(t<POUR+2.2||falling.length) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  setTimeout(end,(POUR+31)*1000);   // the pile stays 30 seconds after the pour
+}
+function treatCheck(){ if(treatFor()) treatRun(); }
+setTimeout(treatCheck,2500);
+setInterval(treatCheck,60000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) treatCheck(); });
 setTimeout(checkVersion,20000);
 setInterval(checkVersion,15*60000);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkVersion(); });
