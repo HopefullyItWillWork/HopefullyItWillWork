@@ -3149,7 +3149,7 @@ all `pointer-events:none` and clear of the controls:
 
 - **Christmas, Dec 21-30** (`html.xmas`): twinkling lights hanging from the masthead
   (`.xlights`), a Santa hat on the mark (`.xhat`), "Merry Christmas" (`.xchip`, not on
-  a phone), light snow (`#xsnow`).
+  a phone), light snow (`#xsnow`) on Home only (`snowSync()`, called by `goTab()`).
 - **New Year, Dec 31-Jan 1** (`html.ny`): gold, silver and midnight bunting in the same
   strip, a party hat, "Happy New Year <year>" (`nyYear()`: Dec 31 names the year to
   come), sparse confetti and a small firework near the top every few seconds.

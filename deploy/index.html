@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-21.2">
+<meta name="ll-build" content="2026-12-21.3">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -8638,6 +8638,7 @@ function goTab(id){
   btns.forEach(b=>{const on=b.dataset.v===id; b.setAttribute('aria-selected',on); if(on)found=true;});
   if(!found) return false;
   document.querySelectorAll('.view').forEach(v=>v.hidden = v.id!==id);
+  snowSync();
   /* Both tabs show the board's own numbers now — the auction its full table,
      My Team the one row for the player on the block — so both are a moment
      worth fetching what the other device wrote. */
@@ -16151,7 +16152,7 @@ if($('updGo')) $('updGo').onclick=()=>location.reload();
 /* ---- Holidays (2026-12-15) ------------------------------------------------
    By league date, all click-through and clear of the controls:
    Christmas, Dec 21-30 (html.xmas): lights along the masthead, a Santa hat on the
-   mark, a "Merry Christmas" chip, light snow.
+   mark, a "Merry Christmas" chip, light snow on Home.
    New Year, Dec 31-Jan 1 (html.ny): gold and silver bunting, a party hat, a "Happy
    New Year <year>" chip, sparse confetti and now and then a small firework up top. */
 const xmasDay=d=>{ const k=String(d||'').slice(5); return k>='12-21'&&k<='12-30'; };   // until New Year takes over
@@ -16176,6 +16177,13 @@ function holidayApply(force){
       :'<svg class="xhat ny" viewBox="0 0 30 26" aria-hidden="true"><path d="M5 23 L15 3 L25 23 Z" fill="#2E2A6B"/><path d="M8.5 16 L21.5 16 M11 11 L19 11 M6.5 20.5 L23.5 20.5" stroke="#F2C744" stroke-width="2"/><circle cx="15" cy="3" r="3" fill="#F2C744"/><path d="M4 24 Q15 21 26 24" stroke="#C9CED6" stroke-width="2.5" fill="none"/></svg>');
     bw.insertAdjacentHTML('beforeend',`<span class="xchip${kind==='ny'?' ny':''}">${kind==='xmas'?'Merry Christmas':'Happy New Year '+nyYear(d)}</span>`); }
   if(!document.getElementById('xsnow')&&!(matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)) xmasSnow(kind);
+  snowSync();
+}
+/* The snow falls on Home only (Nathan, 2026-12-21); the lights, hat and chip, and New
+   Year's confetti, are on every page. Called by goTab(), which can run during boot. */
+function snowSync(){
+  try{ const cv=document.getElementById('xsnow'), home=$('v-home');
+    if(cv) cv.hidden=HOLI==='xmas'&&!!(home&&home.hidden); }catch(e){}
 }
 function xmasLights(){
   const L=document.querySelector('.xlights'); if(!L) return;
@@ -16204,6 +16212,7 @@ function xmasSnow(kind){
     v:(ny?.5:.25)+Math.random()*.55,w:Math.random()*6,a:Math.random()*6,c:CF[Math.floor(Math.random()*CF.length)]}));
   const sparks=[]; let next=performance.now()+1500;
   const step=now=>{ if(!document.getElementById('xsnow')) return;
+    if(cv.hidden){ XSNOW=requestAnimationFrame(step); return; }
     g.clearRect(0,0,W,H);
     F.forEach(f=>{ f.y+=f.v; f.w+=.01; f.x+=Math.sin(f.w)*.3; f.a+=.05; if(f.y>H+4){ f.y=-4; f.x=Math.random()*W; }
       if(ny){ g.save(); g.translate(f.x,f.y); g.rotate(f.a); g.fillStyle=f.c; g.fillRect(-f.r*1.4,-f.r*.6,f.r*2.8,f.r*1.2); g.restore(); }
