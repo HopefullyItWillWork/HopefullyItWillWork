@@ -3081,6 +3081,20 @@ Holland II and Mouhamadou Gueye → Mouhamed Gueye. Every rated player was check
 against ESPN on 2026-10-08; the ~100 others without a match are unsigned.
 Tests: `tests/nba.test.js`.
 
+## Contracts in the what-if roster (2026-12-16)
+
+My Team's what-if roster (`#labWrap`) carries contracts. A **Stats / Contracts** toggle
+(`LABMODE`, `ll_labmode`) swaps the table for each player's club and salary across five
+seasons (`labSeasons()`), with a payroll footer. Each row's **Contract** button opens
+`#dlgLabC` (`openLabC()`): first-year salary, length, start season and Bird raises fill the
+seasons through `escalated()`, and any season can be typed over. A saved assumption is
+`LABC[canon name] = {y}` (`ll_labc`, this browser only, never committed); one equal to the
+real deal is dropped. `labDeal(n)` is the one answer (assumption, else the real contract
+via `labEntry()`, else none). A **Payroll** card (`labPayHtml()`, pure `labPayroll()`)
+heads the totals: payroll, cap room, hard-cap room and players owed per season, against
+today's cap, plus the seeded club's released salary this season. Assumptions outside league
+rules (under the minimum, over four seasons) are flagged in the dialog, not refused.
+
 ## Punting and compare on the Players list (2026-12-15)
 
 - **Punt bar** (`#rPunt`, `drawPuntBar()`, `PUNT`, `ll_punt`, `setPunt()`): nine chips over
@@ -3135,7 +3149,7 @@ all `pointer-events:none` and clear of the controls:
 
 - **Christmas, Dec 21-30** (`html.xmas`): twinkling lights hanging from the masthead
   (`.xlights`), a Santa hat on the mark (`.xhat`), "Merry Christmas" (`.xchip`, not on
-  a phone), light snow (`#xsnow`).
+  a phone), light snow (`#xsnow`) on Home only (`snowSync()`, called by `goTab()`).
 - **New Year, Dec 31-Jan 1** (`html.ny`): gold, silver and midnight bunting in the same
   strip, a party hat, "Happy New Year <year>" (`nyYear()`: Dec 31 names the year to
   come), sparse confetti and a small firework near the top every few seconds.

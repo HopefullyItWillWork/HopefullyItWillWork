@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-21.1">
+<meta name="ll-build" content="2026-12-21.3">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -2091,7 +2091,9 @@ input,select,textarea{background:var(--field);border-color:var(--fieldln)}
     <div id="labWrap">
     <h2 class="sub">What-if roster</h2>
     <p class="note explain">A sandbox on top of your club. Load your roster, then add and drop anyone in the pool to see what it
-      would do to your category totals. Nothing here touches the league.</p>
+      would do to your category totals and your payroll. Every player carries his real contract; press Contract on any row to
+      try your own terms instead (a new deal, a raise, an extension, a free agent's price). Your assumptions stay in this
+      browser and nothing here touches the league.</p>
     <div class="filters">
       <label for="labSeed" style="margin:0">Start from</label>
       <select id="labSeed"><option value="">Empty roster</option></select>
@@ -2118,8 +2120,12 @@ input,select,textarea{background:var(--field);border-color:var(--fieldln)}
     </div>
     <div id="labChips" class="chips"></div>
     <div class="scroller" data-cap="1" id="labPool" style="max-height:300px;margin-bottom:18px"></div>
-    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
-      <button class="btn ghost" id="expLab">Export this roster</button></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <div class="toggle" role="group" aria-label="What-if roster view" id="labMode">
+        <button type="button" data-labmode="stats">Stats</button>
+        <button type="button" data-labmode="contract">Contracts</button></div>
+      <span style="display:flex;gap:8px"><button class="btn ghost" id="labResetC">Use real contracts</button>
+      <button class="btn ghost" id="expLab">Export this roster</button></span></div>
     <div class="twocol wide">
       <div class="rosterwrap" id="labRoster"></div>
       <div id="labTotals"></div>
@@ -2974,6 +2980,21 @@ input,select,textarea{background:var(--field);border-color:var(--fieldln)}
   </div>
   <p class="note" id="sdNote"></p>
   <div class="acts"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" id="sdGo" value="ok">Drop and sign</button></div>
+</form></dialog>
+
+<dialog id="dlgLabC"><form method="dialog" class="dlg">
+  <h4 id="lcTitle">Contract assumption</h4><p id="lcSub"></p>
+  <div class="fields">
+    <div><label for="lcSal">First-year salary</label><input id="lcSal" type="number" step="0.25" min="0"></div>
+    <div><label for="lcYears">Length</label><select id="lcYears"></select></div>
+    <div><label for="lcStart">Starts</label><select id="lcStart"></select></div>
+    <div><label><input type="checkbox" id="lcBird"> Bird raises (7.5%)</label></div>
+  </div>
+  <p class="note" style="margin:6px 0">Season by season. Fill from the terms above, or type any figure; a blank season owes nothing.</p>
+  <div class="fields" id="lcSeasons"></div>
+  <p class="note" id="lcNote"></p>
+  <div class="acts"><button type="button" class="btn ghost" id="lcReal">Use real contract</button>
+    <button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" id="lcSave" value="ok">Save assumption</button></div>
 </form></dialog>
 
 <dialog id="dlgTerm"><form method="dialog" class="dlg">
@@ -6757,8 +6778,136 @@ function ownerOf(name){
 const ownerLabel=name=>{const o=ownerOf(name); return o==='Free agent'?'free agent':o;};
 /* ============ TEAM BUILDER (sandbox) ============ */
 let LAB=[], labFilters=[];
-function saveLab(){ try{localStorage.setItem('ll_lab',JSON.stringify(LAB));}catch(e){} }
-function loadLab(){ try{const v=localStorage.getItem('ll_lab'); if(v) LAB=JSON.parse(v);}catch(e){} }
+/* Contract assumptions (2026-12-16): LABC[canon name] = {y:{season:amt}} replaces his
+   real deal inside the sandbox only. Kept per browser (ll_labc), never committed. */
+let LABC={}, LABMODE='stats', LABEDIT=null;
+const LABN=5;
+function saveLab(){ try{localStorage.setItem('ll_lab',JSON.stringify(LAB));
+  localStorage.setItem('ll_labc',JSON.stringify(LABC));}catch(e){} }
+function loadLab(){ try{const v=localStorage.getItem('ll_lab'); if(v) LAB=JSON.parse(v);
+  const c=localStorage.getItem('ll_labc'); if(c) LABC=JSON.parse(c)||{};
+  const m=localStorage.getItem('ll_labmode'); if(m==='contract') LABMODE=m;}catch(e){} }
+/* The seasons the sandbox shows: this one and the four after it. */
+const labSeasons=()=>Array.from({length:LABN},(_,i)=>seasonAt(curSeason(),i));
+/* His roster entry today: a signed deal beats an expiring one (Poeltl is on two). */
+function labEntry(n){
+  const c=canon(n); let hit=null;
+  for(const t of TEAMS()) for(const p of S.teams[t].r){
+    if(p.cut||canon(p.n)!==c) continue;
+    if(contracted(p)) return {t,p};
+    if(!hit) hit={t,p};
+  }
+  return hit;
+}
+/* The deal the sandbox counts: the GM's assumption, else the real contract, else none. */
+function labDeal(n){
+  const e=labEntry(n), a=LABC[canon(n)], cur=curSeason();
+  const real=e?normContract(e.p.y,cur):{};
+  Object.keys(real).forEach(k=>{ if(seasonStart(k)<seasonStart(cur)) delete real[k]; });
+  return a ? {y:{...a.y}, mine:true, real, club:e?e.t:null, p:e?e.p:null}
+           : {y:real, mine:false, real, club:e?e.t:null, p:e?e.p:null};
+}
+/* Pure: payroll per season for a list of deals ({y}), plus dead money on the first. */
+function labPayroll(deals,seasons,dead){
+  return seasons.map((k,i)=>({k, pay:deals.reduce((a,d)=>a+(+(d.y[k])||0),0)+(i===0?(dead||0):0),
+    n:deals.filter(d=>+(d.y[k])>0).length}));
+}
+function labPayHtml(){
+  const ks=labSeasons(), seed=$('labSeed').value, dead=seed&&S.teams[seed]?deadSalary(seed):0;
+  const deals=LAB.map(labDeal), P=labPayroll(deals,ks,dead), cap=S.cfg.cap, hard=S.cfg.tax;
+  const mine=deals.filter(d=>d.mine).length, none=deals.filter(d=>!Object.keys(d.y).length).length;
+  return `<div class="impact" style="margin-bottom:14px"><h4>Payroll</h4>
+    <div class="sub2">${mine?`<span class="edited">${mine} contract${mine>1?'s':''} assumed</span>, the rest real`:'Real contracts'}${
+      none?` · ${none} player${none>1?'s':''} with no contract counted at $0`:''}${
+      dead?` · ${money(dead)} released salary from ${htmlEsc(seed)} this season`:''}</div>
+    <table id="labPayTbl" style="width:100%"><thead><tr><th class="l">Season</th><th>Payroll</th>
+      <th>Cap room</th><th>Hard cap room</th><th>Signed</th></tr></thead><tbody>${
+      P.map(r=>{const room=cap-r.pay, hr=hard-r.pay;
+        return `<tr><td class="l">${shortSeason(r.k)}</td><td class="mono">${money(r.pay)}</td>
+        <td class="mono" style="color:${room<0?'var(--amber)':'var(--space)'}">${room<0?'over '+money(-room):money(room)}</td>
+        <td class="mono" style="color:${hr<0?'var(--tax)':'inherit'}">${hr<0?'over '+money(-hr):money(hr)}</td>
+        <td class="mono">${r.n}</td></tr>`;}).join('')}</tbody></table>
+    <p style="font-size:var(--t1);color:var(--dim);margin-top:8px;line-height:1.5">Against today's ${money(cap)} cap and
+      ${money(hard)} hard cap in every season. Signed counts players owed money that season.</p></div>`;
+}
+function labContractTable(){
+  const ks=labSeasons(), RT=n=>rtg(n);
+  const rows=LAB.map(n=>({n,d:labDeal(n)}));
+  const LR=SORTS.labcon||{col:'s0',desc:true};
+  const v=(x,c)=>c==='n'?x.n:c==='club'?(x.d.club||''):c==='rtg'?RT(x.n):c==='yrs'?ks.filter(k=>+x.d.y[k]>0).length
+    :/^s\d$/.test(c)?(+x.d.y[ks[+c[1]]]||null):null;
+  rows.sort((a,b)=>cmp(v(a,LR.col),v(b,LR.col),LR.desc));
+  const P=labPayroll(rows.map(r=>r.d),ks,0);
+  return `<table id="labConTbl"><thead><tr><th class="l" data-k="n">Player</th><th class="l" data-k="club">Club now</th>${
+    ks.map((k,i)=>`<th data-k="s${i}">${shortSeason(k)}</th>`).join('')}<th data-k="yrs">Yrs</th>
+    <th data-k="rtg" title="Player rating">PR</th><th class="acts"></th></tr></thead><tbody>${
+    rows.map(({n,d})=>{const e=htmlEsc(n);
+      return `<tr><td class="pname" data-player="${e}">${e}</td>
+      <td class="l" style="font-size:var(--t2);color:var(--steel)">${d.club?htmlEsc(d.club):'Free agent'}</td>${
+      ks.map(k=>{const a=+d.y[k]>0?money(d.y[k]):'&#8212;';
+        return `<td class="mono">${d.mine?`<span class="edited">${a}</span>`:a}</td>`;}).join('')}
+      <td class="mono">${ks.filter(k=>+d.y[k]>0).length||'&#8212;'}</td>
+      <td class="rating">${RT(n)==null?'&#8212;':(RT(n)>0?'+':'')+RT(n)}</td>
+      <td class="acts"><button class="act edit" data-lc="${e}" title="${d.mine?'Change your assumption':'Assume a different contract'}">${
+        d.mine?'Edit deal':Object.keys(d.y).length?'Contract':'Set deal'}</button>
+        <button class="act" data-lx="${e}">Drop</button></td></tr>`;}).join('')}
+    </tbody><tfoot><tr><td>Payroll</td><td></td>${P.map(r=>`<td class="mono">${money(r.pay)}</td>`).join('')}
+      <td></td><td></td><td></td></tr></tfoot></table>`;
+}
+function openLabC(n){
+  const d=labDeal(n), ks=labSeasons();
+  LABEDIT=n;
+  $('lcTitle').textContent=n;
+  const rk=Object.keys(d.real).filter(k=>+d.real[k]>0).sort();
+  $('lcSub').textContent=(d.club?d.club:'Free agent')+' · real deal: '
+    +(rk.length?rk.map(k=>`${shortSeason(k)} ${money(d.real[k])}`).join(', '):'none');
+  const owed=ks.filter(k=>+d.y[k]>0);
+  $('lcSal').value=owed.length?d.y[owed[0]]:minSal();
+  $('lcYears').innerHTML=Array.from({length:LABN},(_,i)=>`<option value="${i+1}">${i+1} season${i?'s':''}</option>`).join('');
+  $('lcYears').value=String(Math.max(1,owed.length));
+  $('lcStart').innerHTML=ks.slice(0,2).map(k=>`<option value="${k}">${shortSeason(k)}</option>`).join('');
+  $('lcStart').value=owed.length&&owed[0]===ks[1]?ks[1]:ks[0];
+  $('lcBird').checked=!!(d.p&&birdRight(d.p)==='Yes');
+  $('lcSeasons').innerHTML=ks.map((k,i)=>`<div><label for="lcS${i}">${shortSeason(k)}</label>
+    <input id="lcS${i}" type="number" step="0.25" min="0" value="${+d.y[k]>0?d.y[k]:''}"></div>`).join('');
+  labCNote();
+  openModal('dlgLabC');
+}
+function labCFill(){
+  const base=parseFloat($('lcSal').value), n=+$('lcYears').value||1, st=$('lcStart').value;
+  if(!(base>0)) return;
+  const y=escalated(Math.round(base*4)/4,n,$('lcBird').checked,st);
+  labSeasons().forEach((k,i)=>{ $('lcS'+i).value=y[k]!=null?y[k]:''; });
+  labCNote();
+}
+function labCRead(){
+  const y={}; labSeasons().forEach((k,i)=>{ const v=parseFloat($('lcS'+i).value); if(v>0) y[k]=Math.round(v*4)/4; });
+  return y;
+}
+function labCNote(){
+  const y=labCRead(), ks=Object.keys(y), tot=ks.reduce((a,k)=>a+y[k],0), w=[];
+  if(ks.some(k=>y[k]<minSal())) w.push(`below the ${money(minSal())} minimum`);
+  if(ks.length>TERMMAX) w.push(`longer than the ${TERMMAX} seasons a signing may run`);
+  $('lcNote').innerHTML=(ks.length?`${ks.length} season${ks.length>1?'s':''}, ${money(tot)} in all.`:'No seasons owed: he counts $0.')
+    +(w.length?` <b class="edited">Outside league rules: ${w.join('; ')}.</b> The sandbox counts it anyway.`:'')
+    +' Raises follow the rulebook: none under $4.00, otherwise 4.5% of year one a season (7.5% with Bird), rounded up to $0.25.';
+}
+['lcSal','lcYears','lcStart','lcBird'].forEach(id=>{ const el=$(id); if(el) el[id==='lcSal'?'oninput':'onchange']=labCFill; });
+$('lcSeasons').oninput=labCNote;
+$('lcSave').onclick=()=>{
+  if(!LABEDIT) return;
+  const y=labCRead(), d=labDeal(LABEDIT), key=canon(LABEDIT);
+  const same=JSON.stringify(Object.keys(y).sort().map(k=>[k,y[k]]))
+    ===JSON.stringify(Object.keys(d.real).filter(k=>+d.real[k]>0).sort().map(k=>[k,+d.real[k]]));
+  if(same) delete LABC[key]; else LABC[key]={y};
+  LABEDIT=null; saveLab(); drawLab();
+};
+$('lcReal').onclick=()=>{ if(LABEDIT){ delete LABC[canon(LABEDIT)]; LABEDIT=null; saveLab(); drawLab(); } closeModal('dlgLabC'); };
+$('labMode').addEventListener('click',e=>{const b=e.target.closest?e.target.closest('[data-labmode]'):null; if(!b) return;
+  LABMODE=b.dataset.labmode; try{localStorage.setItem('ll_labmode',LABMODE);}catch(x){} drawLab();});
+$('labResetC').onclick=()=>{ const n=Object.keys(LABC).length; if(!n) return alert('Every contract here is already the real one.');
+  if(!confirm(`Drop your ${n} contract assumption${n>1?'s':''} and go back to the real deals?`)) return;
+  LABC={}; saveLab(); drawLab(); };
 function drawLab(){
   /* The markup ships one placeholder option, so an options.length check never fires.
      Fill once, guarded on the club list actually being present. */
@@ -6771,6 +6920,8 @@ function drawLab(){
   }
   const GC=S.cfg.gamecap||920;
   $('labCount').textContent=`${LAB.length} player${LAB.length===1?'':'s'}`;
+  $('labMode').querySelectorAll('[data-labmode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.labmode===LABMODE)));
+  $('labResetC').hidden=!Object.keys(LABC).length;
   if(!LAB.length){
     $('labRoster').innerHTML='<div class="empty">Pick a club to start from, or add players one at a time.</div>';
     $('labTotals').innerHTML='<div class="empty">Totals appear once you add someone.</div>';
@@ -6784,6 +6935,10 @@ function drawLab(){
   const lrv=(x,c)=>c==='n'?x.n:c==='rtg'?rtg(x.n):c==='g'?(x.r?x.r.g:null)
     :sortStat(x.r,c);
   rows.sort((a,b)=>cmp(lrv(a,LR.col),lrv(b,LR.col),LR.desc));
+  if(LABMODE==='contract'){
+    $('labRoster').innerHTML=labContractTable();
+    sortable('labConTbl','labcon','s0',true); redraw.labcon=drawLab;
+  } else
   $('labRoster').innerHTML=`<table id="labRosTbl"><thead><tr><th class="l" data-k="n">Player</th>
     <th data-k="g">G</th><th data-k="PTS">PTS</th><th data-k="TRB">REB</th>
     <th data-k="AST">AST</th><th data-k="P3">3P</th><th class="hide2" data-k="STL">STL</th>
@@ -6800,9 +6955,10 @@ function drawLab(){
       <td class="hide2">${Math.round(agg.STL).toLocaleString()}</td>
       <td class="hide2">${Math.round(agg.BLK).toLocaleString()}</td>
       <td class="hide2">${Math.round(agg.TOV).toLocaleString()}</td><td></td><td></td></tr></tfoot></table>`;
-  sortable('labRosTbl','labros','rtg',true); redraw.labros=drawLab;
+  if(LABMODE!=='contract'){ sortable('labRosTbl','labros','rtg',true); redraw.labros=drawLab; }
   $('labRoster').querySelectorAll('[data-lx]').forEach(b=>b.onclick=()=>{
     LAB=LAB.filter(x=>x!==b.dataset.lx);saveLab();drawLab();});
+  $('labRoster').querySelectorAll('[data-lc]').forEach(b=>b.onclick=()=>openLabC(b.dataset.lc));
   // Every club is filled to the game cap with replacement-level production, so a
   // half-built roster is never the yardstick. The championship line is the 3-year
   // average of what actually won each category.
@@ -6822,7 +6978,7 @@ function drawLab(){
   const hplaces=PCATS.map(([k])=>benchRank(k,F.v[k]));
   const avgPlace=(hplaces.reduce((a,b)=>a+b,0)/hplaces.length);
   const beat=hplaces.filter(p=>p===1).length;
-  $('labTotals').innerHTML=`<div class="impact"><h4>Your build</h4>
+  $('labTotals').innerHTML=labPayHtml()+`<div class="impact"><h4>Your build</h4>
     <div class="sub2">${LAB.length} player${LAB.length===1?'':'s'} supplying ${Math.round(F.own)} of ${GC} game slots${
       F.filled>0?`, the remaining ${Math.round(F.filled)} filled at replacement level`:''}</div>
     <div class="irow ihead"><span class="cat">CAT</span><span></span>
@@ -8482,6 +8638,7 @@ function goTab(id){
   btns.forEach(b=>{const on=b.dataset.v===id; b.setAttribute('aria-selected',on); if(on)found=true;});
   if(!found) return false;
   document.querySelectorAll('.view').forEach(v=>v.hidden = v.id!==id);
+  snowSync();
   /* Both tabs show the board's own numbers now — the auction its full table,
      My Team the one row for the player on the block — so both are a moment
      worth fetching what the other device wrote. */
@@ -15995,7 +16152,7 @@ if($('updGo')) $('updGo').onclick=()=>location.reload();
 /* ---- Holidays (2026-12-15) ------------------------------------------------
    By league date, all click-through and clear of the controls:
    Christmas, Dec 21-30 (html.xmas): lights along the masthead, a Santa hat on the
-   mark, a "Merry Christmas" chip, light snow.
+   mark, a "Merry Christmas" chip, light snow on Home.
    New Year, Dec 31-Jan 1 (html.ny): gold and silver bunting, a party hat, a "Happy
    New Year <year>" chip, sparse confetti and now and then a small firework up top. */
 const xmasDay=d=>{ const k=String(d||'').slice(5); return k>='12-21'&&k<='12-30'; };   // until New Year takes over
@@ -16020,6 +16177,13 @@ function holidayApply(force){
       :'<svg class="xhat ny" viewBox="0 0 30 26" aria-hidden="true"><path d="M5 23 L15 3 L25 23 Z" fill="#2E2A6B"/><path d="M8.5 16 L21.5 16 M11 11 L19 11 M6.5 20.5 L23.5 20.5" stroke="#F2C744" stroke-width="2"/><circle cx="15" cy="3" r="3" fill="#F2C744"/><path d="M4 24 Q15 21 26 24" stroke="#C9CED6" stroke-width="2.5" fill="none"/></svg>');
     bw.insertAdjacentHTML('beforeend',`<span class="xchip${kind==='ny'?' ny':''}">${kind==='xmas'?'Merry Christmas':'Happy New Year '+nyYear(d)}</span>`); }
   if(!document.getElementById('xsnow')&&!(matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)) xmasSnow(kind);
+  snowSync();
+}
+/* The snow falls on Home only (Nathan, 2026-12-21); the lights, hat and chip, and New
+   Year's confetti, are on every page. Called by goTab(), which can run during boot. */
+function snowSync(){
+  try{ const cv=document.getElementById('xsnow'), home=$('v-home');
+    if(cv) cv.hidden=HOLI==='xmas'&&!!(home&&home.hidden); }catch(e){}
 }
 function xmasLights(){
   const L=document.querySelector('.xlights'); if(!L) return;
@@ -16048,6 +16212,7 @@ function xmasSnow(kind){
     v:(ny?.5:.25)+Math.random()*.55,w:Math.random()*6,a:Math.random()*6,c:CF[Math.floor(Math.random()*CF.length)]}));
   const sparks=[]; let next=performance.now()+1500;
   const step=now=>{ if(!document.getElementById('xsnow')) return;
+    if(cv.hidden){ XSNOW=requestAnimationFrame(step); return; }
     g.clearRect(0,0,W,H);
     F.forEach(f=>{ f.y+=f.v; f.w+=.01; f.x+=Math.sin(f.w)*.3; f.a+=.05; if(f.y>H+4){ f.y=-4; f.x=Math.random()*W; }
       if(ny){ g.save(); g.translate(f.x,f.y); g.rotate(f.a); g.fillStyle=f.c; g.fillRect(-f.r*1.4,-f.r*.6,f.r*2.8,f.r*1.2); g.restore(); }
