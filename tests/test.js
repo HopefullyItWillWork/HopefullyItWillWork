@@ -4833,6 +4833,14 @@ const ok = (name, cond, extra='') => { ran++; if(cond) console.log('  PASS  '+na
     ok('no filters passes everyone', sp({n:'Y',s:null},'pg',[]));
   }
 
+  console.log('\n== holiday looks by date ==');
+  {
+    const hk=g('holidayKind');
+    ok('Dec 20 is plain', hk('2026-12-20')==='');
+    ok('Christmas runs Dec 21-30', [21,22,23,24,25,26,27,28,29,30].every(d=>hk('2026-12-'+d)==='xmas'));
+    ok('New Year is Dec 31 and Jan 1 only', hk('2026-12-31')==='ny'&&hk('2027-01-01')==='ny'&&hk('2027-01-02')==='');
+  }
+
   console.log('\n== no stray alerts ==');
   ok('nothing alerted', ctx.__alerts.length===0, JSON.stringify(ctx.__alerts));
 

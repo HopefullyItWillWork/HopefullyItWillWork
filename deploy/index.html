@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-15.12">
+<meta name="ll-build" content="2026-12-21.1">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -129,7 +129,7 @@ body{transition:background-color .18s ease,color .18s ease}
 /* The league mark: a question mark whose dot is a basketball, from logo.svg.
    Drawn in the theme's own amber and ink so it follows the light theme too. */
 .brandwrap{display:flex;align-items:center;gap:9px}
-/* Christmas, Dec 24-25 (html.xmas, holidayApply()): lights hanging from the masthead,
+/* Christmas, Dec 21-30 (html.xmas, holidayApply()): lights hanging from the masthead,
    a Santa hat on the mark, light snow. Nothing takes a click or covers a control. */
 html.xmas .mast{box-shadow:0 1px 0 #1d6b3a}
 .xlights{position:absolute;left:0;right:0;bottom:-13px;height:22px;pointer-events:none;z-index:1;overflow:hidden}
@@ -15994,11 +15994,11 @@ async function checkVersion(){
 if($('updGo')) $('updGo').onclick=()=>location.reload();
 /* ---- Holidays (2026-12-15) ------------------------------------------------
    By league date, all click-through and clear of the controls:
-   Christmas, Dec 24-25 (html.xmas): lights along the masthead, a Santa hat on the
+   Christmas, Dec 21-30 (html.xmas): lights along the masthead, a Santa hat on the
    mark, a "Merry Christmas" chip, light snow.
    New Year, Dec 31-Jan 1 (html.ny): gold and silver bunting, a party hat, a "Happy
    New Year <year>" chip, sparse confetti and now and then a small firework up top. */
-const xmasDay=d=>['12-24','12-25'].includes(String(d||'').slice(5));
+const xmasDay=d=>{ const k=String(d||'').slice(5); return k>='12-21'&&k<='12-30'; };   // until New Year takes over
 const nyDay=d=>['12-31','01-01'].includes(String(d||'').slice(5));
 function holidayKind(d){ return xmasDay(d)?'xmas':nyDay(d)?'ny':''; }
 function nyYear(d){ const y=+String(d).slice(0,4); return String(d).slice(5)==='12-31'?y+1:y; }

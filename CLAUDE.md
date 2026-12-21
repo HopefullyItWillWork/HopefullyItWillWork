@@ -3133,7 +3133,7 @@ field is still rated as a whole, like search and club.
 By league date (`holidayKind()`, `holidayApply()`, checked every minute), every theme,
 all `pointer-events:none` and clear of the controls:
 
-- **Christmas, Dec 24-25** (`html.xmas`): twinkling lights hanging from the masthead
+- **Christmas, Dec 21-30** (`html.xmas`): twinkling lights hanging from the masthead
   (`.xlights`), a Santa hat on the mark (`.xhat`), "Merry Christmas" (`.xchip`, not on
   a phone), light snow (`#xsnow`).
 - **New Year, Dec 31-Jan 1** (`html.ny`): gold, silver and midnight bunting in the same
