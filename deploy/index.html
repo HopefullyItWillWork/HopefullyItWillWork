@@ -14594,7 +14594,7 @@ function drawScores(){
   const n=luNight(), pv=scShift(SC.day,-1), nx=scShift(SC.day,1), sh={weekday:'short',day:'numeric',month:'short'};
   const rel=SC.day===n?'Tonight':SC.day===scShift(n,-1)?'Last night':SC.day===scShift(n,1)?'Tomorrow':'';
   scPut(bar,`<div class="scday"><button type="button" class="btn ghost" id="scPrev" aria-label="Previous day, ${scLbl(pv,sh)}">&lsaquo; ${scLbl(pv,sh)}</button>
-    <div class="scnow" aria-live="polite"><b>${scLbl(SC.day,{weekday:'long',month:'short',day:'numeric'})}</b><small>${rel}</small></div>
+    <div class="scnow" aria-live="polite"><b>${scLbl(SC.day,sh)}</b><small>${rel}</small></div>
     <button type="button" class="btn ghost" id="scNext" aria-label="Next day, ${scLbl(nx,sh)}">${scLbl(nx,sh)} &rsaquo;</button></div>
     <div class="scjump">${SC.day===n?'':'<button type="button" class="btn ghost" id="scToday">Back to tonight</button>'}<input type="date" id="scDate" aria-label="Go to a date" value="${SC.day}"></div>`,()=>{
     $('scPrev').onclick=()=>scGo(scShift(SC.day,-1)); $('scNext').onclick=()=>scGo(scShift(SC.day,1));
