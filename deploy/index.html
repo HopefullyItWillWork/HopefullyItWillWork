@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HIWW">
-<meta name="ll-build" content="2026-12-21.3">
+<meta name="ll-build" content="2026-12-31.1">
 <title>League Ledger</title>
 <meta name="description" content="HIWW League Ledger: contracts, cap, auction and nightly lineups for a nine-team NBA dynasty league.">
 <meta name="theme-color" content="#0B0820">
@@ -1793,7 +1793,38 @@ input,select,textarea{background:var(--field);border-color:var(--fieldln)}
 .sbox td.pn{cursor:pointer}
 .sbox td.pn:hover{text-decoration:underline}
 .sbox .dnp{color:var(--steel)}
-.sbox .sbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.sbox .sbar{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+/* The day, with the days either side of it named on the arrows (2026-12-31). */
+.scday{display:grid;grid-template-columns:auto minmax(190px,auto) auto;align-items:center;gap:6px}
+.scday .btn{white-space:nowrap}
+.scday .scnow{text-align:center;padding:0 10px;line-height:1.25}
+.scday .scnow b{display:block;font:700 var(--t4) var(--body)}
+.scday .scnow small{display:block;font-size:var(--t1);color:var(--steel);min-height:1.25em}
+.scjump{display:flex;align-items:center;gap:8px;margin-left:auto}
+.scjump input[type=date]{width:auto}
+/* Every game of the night in one bar, desktop only; it wraps rather than scrolls. */
+.scstrip{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin-bottom:16px}
+.scstrip[hidden]{display:none}
+.scg{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:6px 9px;cursor:pointer;color:var(--chalk);font:500 var(--t2) var(--body);text-align:left;min-width:0}
+.scg:hover{border-color:var(--steel)}
+.scg[aria-pressed="true"]{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
+.scg.all{text-align:center;font-weight:600}
+.scg small{display:block;font-size:var(--t1);color:var(--steel);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scg small.live{color:var(--tax)}
+.scg span{display:flex;justify-content:space-between;gap:6px}
+.scg span i{font:inherit;font-family:var(--mono)}
+.scg span.lose{color:var(--steel)}
+#scBack{margin-bottom:12px}
+@media(min-width:821px){#scBack{display:none}}
+@media(max-width:820px){.scstrip{display:none}}
+@media(max-width:640px){
+  .sbox .sbar{gap:10px}
+  .scday{width:100%;grid-template-columns:auto 1fr auto}
+  .scday .btn{padding-left:10px;padding-right:10px}
+  .scday .scnow{padding:0}
+  .scday .scnow b{font-size:var(--t3)}
+  .scjump{margin:0 auto}
+}
 .sbox .sline{font-family:var(--mono);font-size:var(--t2);color:var(--steel)}
 </style>
 </head>
@@ -2487,6 +2518,8 @@ input,select,textarea{background:var(--field);border-color:var(--fieldln)}
     <h2>NBA scores</h2>
     <div class="sbox">
       <div class="sbar" id="scBar"></div>
+      <div class="scstrip" id="scStrip" role="group" aria-label="Games" hidden></div>
+      <button type="button" class="btn ghost" id="scBack" hidden>&larr; All games</button>
       <div id="scList"></div>
       <div id="scBox" hidden></div>
     </div>
@@ -14519,9 +14552,11 @@ var SC={day:'',games:[],gid:'',box:null,busy:false,err:'',at:0};
 const scShift=(d,n)=>{ const t=new Date(d+'T12:00:00Z'); t.setUTCDate(t.getUTCDate()+n); return t.toISOString().slice(0,10); };
 function scoresOpen(){ if(!SC.day) SC.day=luNight(); scLoad(); }
 async function scLoad(){
-  if(SC.busy) return; SC.busy=true; SC.err='';
+  /* busy holds the day being fetched: a slow answer for a day already left is dropped. */
+  const day=SC.day; if(SC.busy===day) return; SC.busy=day; SC.err='';
   try{
-    const sb=await (await fetch(`${ESPNSB}?dates=${SC.day.replace(/-/g,'')}`,{cache:'no-store'})).json();
+    const sb=await (await fetch(`${ESPNSB}?dates=${day.replace(/-/g,'')}`,{cache:'no-store'})).json();
+    if(SC.day!==day) return;
     SC.games=(sb.events||[]).map(e=>{
       const c=(e.competitions||[])[0]||{}, st=(e.status&&e.status.type)||{};
       const side=h=>{ const x=(c.competitors||[]).find(y=>y.homeAway===h)||{}, t=x.team||{};
@@ -14530,7 +14565,7 @@ async function scLoad(){
       return {id:e.id,date:e.date,state:st.state||'',final:!!st.completed,detail:st.shortDetail||'',home:side('home'),away:side('away')};
     }).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
     SC.at=Date.now();
-  }catch(e){ SC.err='Could not reach ESPN for the scoreboard.'; }
+  }catch(e){ if(SC.day!==day) return; SC.err='Could not reach ESPN for the scoreboard.'; }
   SC.busy=false; drawScores();
   if(SC.gid) scBox(SC.gid,true);
 }
@@ -14538,26 +14573,47 @@ function scStatus(g){
   if(g.state==='pre'){ try{ return new Date(g.date).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}); }catch(e){ return g.detail; } }
   return g.detail||(g.final?'Final':'');
 }
+const scLbl=(d,o)=>new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{...o,timeZone:'UTC'});
+/* Written only when it changed, so the minute's refresh does not shut an open date
+   picker, and the button just pressed keeps the keyboard's focus. */
+function scPut(el,html,wire){
+  if(el._h===html) return; el._h=html;
+  const f=document.activeElement, id=f&&f.id, g=f&&f.dataset&&f.dataset.sgame, had=!!(f&&el.contains&&el.contains(f));
+  el.innerHTML=html; wire();
+  if(had){ const n=id?$(id):[...el.querySelectorAll('[data-sgame]')].find(b=>b.dataset.sgame===g); if(n) n.focus(); }
+}
+function scPick(id){ SC.gid=id; SC.box=null; drawScores(); if(id) scBox(id); }
+/* The desktop bar: All games first, then every game of the night; the open one is marked. */
+function scStripHtml(){
+  const side=(t,o,g)=>`<span class="${g.final&&t.score!=null&&t.score<o.score?'lose':''}">${htmlEsc(t.ab)}<i>${t.score==null||g.state==='pre'?'':t.score}</i></span>`;
+  return `<button type="button" class="scg all" data-sgame="" aria-pressed="${!SC.gid}">All games</button>`+SC.games.map(g=>
+    `<button type="button" class="scg" data-sgame="${htmlEsc(g.id)}" aria-pressed="${SC.gid===g.id}"><small class="${g.state==='in'?'live':''}">${htmlEsc(ltClock(scStatus(g)))}</small>${side(g.away,g.home,g)}${side(g.home,g.away,g)}</button>`).join('');
+}
 function drawScores(){
-  const bar=$('scBar'), list=$('scList'), box=$('scBox'); if(!bar) return;
-  const d=new Date(SC.day+'T12:00:00Z'), lbl=d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
-  bar.innerHTML=`<button class="btn" id="scPrev" aria-label="Previous day">&#9664;</button>
-    <input type="date" id="scDate" value="${SC.day}"><button class="btn" id="scNext" aria-label="Next day">&#9654;</button>
-    <button class="btn" id="scToday">Tonight</button><b>${htmlEsc(lbl)}</b>
-    ${SC.gid?'<button class="btn" id="scBack">&larr; All games</button>':''}`;
-  $('scPrev').onclick=()=>scGo(scShift(SC.day,-1)); $('scNext').onclick=()=>scGo(scShift(SC.day,1));
-  $('scToday').onclick=()=>scGo(luNight()); $('scDate').onchange=e=>{ if(e.target.value) scGo(e.target.value); };
-  if($('scBack')) $('scBack').onclick=()=>{ SC.gid=''; SC.box=null; drawScores(); };
+  const bar=$('scBar'), list=$('scList'), box=$('scBox'), strip=$('scStrip'); if(!bar) return;
+  const n=luNight(), pv=scShift(SC.day,-1), nx=scShift(SC.day,1), sh={weekday:'short',day:'numeric',month:'short'};
+  const rel=SC.day===n?'Tonight':SC.day===scShift(n,-1)?'Last night':SC.day===scShift(n,1)?'Tomorrow':'';
+  scPut(bar,`<div class="scday"><button type="button" class="btn ghost" id="scPrev" aria-label="Previous day, ${scLbl(pv,sh)}">&lsaquo; ${scLbl(pv,sh)}</button>
+    <div class="scnow" aria-live="polite"><b>${scLbl(SC.day,{weekday:'long',month:'short',day:'numeric'})}</b><small>${rel}</small></div>
+    <button type="button" class="btn ghost" id="scNext" aria-label="Next day, ${scLbl(nx,sh)}">${scLbl(nx,sh)} &rsaquo;</button></div>
+    <div class="scjump">${SC.day===n?'':'<button type="button" class="btn ghost" id="scToday">Back to tonight</button>'}<input type="date" id="scDate" aria-label="Go to a date" value="${SC.day}"></div>`,()=>{
+    $('scPrev').onclick=()=>scGo(scShift(SC.day,-1)); $('scNext').onclick=()=>scGo(scShift(SC.day,1));
+    if($('scToday')) $('scToday').onclick=()=>scGo(luNight());
+    $('scDate').onchange=e=>{ if(e.target.value) scGo(e.target.value); };
+  });
+  strip.hidden=!SC.games.length;
+  scPut(strip,scStripHtml(),()=>strip.querySelectorAll('[data-sgame]').forEach(b=>b.onclick=()=>scPick(b.dataset.sgame)));
+  $('scBack').hidden=!SC.gid; $('scBack').onclick=()=>scPick('');
   list.hidden=!!SC.gid; box.hidden=!SC.gid;
   if(!SC.gid){
     list.innerHTML=SC.err?`<p class="note">${htmlEsc(SC.err)}</p>`:SC.busy&&!SC.games.length?'<p class="note">Loading…</p>'
       :!SC.games.length?'<p class="note">No games on this date.</p>'
-      :`<div class="sgrid">${SC.games.map(g=>{ const row=(t,o)=>`<div class="srow${g.final&&!t.win&&t.score!=null&&t.score<o.score?' lose':''}"><span>${htmlEsc(t.ab)} <small class="sub2">${htmlEsc(t.rec)}</small></span><span class="sc">${t.score==null?'':t.score}</span></div>`;
+      :`<div class="sgrid">${SC.games.map(g=>{ const row=(t,o)=>`<div class="srow${g.final&&!t.win&&t.score!=null&&t.score<o.score?' lose':''}"><span>${htmlEsc(t.ab)} <small class="sub2">${htmlEsc(t.rec)}</small></span><span class="sc">${t.score==null||g.state==='pre'?'':t.score}</span></div>`;
         return `<button type="button" class="sgame" data-sgame="${htmlEsc(g.id)}"><div class="sst${g.state==='in'?' live':''}">${htmlEsc(g.state==='in'?'Live · '+scStatus(g):scStatus(g))}</div>${row(g.away,g.home)}${row(g.home,g.away)}</button>`; }).join('')}</div>`;
-    list.querySelectorAll('[data-sgame]').forEach(b=>b.onclick=()=>{ SC.gid=b.dataset.sgame; SC.box=null; drawScores(); scBox(SC.gid); });
+    list.querySelectorAll('[data-sgame]').forEach(b=>b.onclick=()=>scPick(b.dataset.sgame));
   }else drawScoreBox();
 }
-function scGo(day){ SC.day=day; SC.gid=''; SC.box=null; SC.games=[]; drawScores(); SC.busy=false; scLoad(); }
+function scGo(day){ SC.day=day; SC.gid=''; SC.box=null; SC.games=[]; scLoad(); drawScores(); }
 
 /* ================= THE SCORE TAPE (2026-11-27) =================
    While NBA games are on, a strip along the bottom of every page runs the night's
@@ -14601,7 +14657,7 @@ function drawTicker(){
   if(TICK.sig!==sig){
     /* Two copies side by side, moved left by one copy's width, loop seamlessly. */
     bar.innerHTML=`<span class="tlab">Live</span><div class="tview"><div class="ttrack" style="--tdur:${Math.max(25,TICK.games.length*6)}s"><div class="tset">${run}</div><div class="tset" aria-hidden="true">${run}</div></div></div><button type="button" class="tx" aria-label="Hide the scores for tonight">✕</button>`;
-    bar.querySelectorAll('[data-tgame]').forEach(b=>b.onclick=()=>{ goTab('v-scores'); SC.day=TICK.day; SC.gid=b.dataset.tgame; SC.box=null; scLoad(); scBox(SC.gid); });
+    bar.querySelectorAll('[data-tgame]').forEach(b=>b.onclick=()=>{ if(SC.day!==TICK.day){ SC.day=TICK.day; SC.games=[]; } goTab('v-scores'); scPick(b.dataset.tgame); });
     bar.querySelector('.tx').onclick=()=>{ try{ localStorage.setItem('ll_tickoff',TICK.day); }catch(e){} drawTicker(); };
     TICK.sig=sig;
   }

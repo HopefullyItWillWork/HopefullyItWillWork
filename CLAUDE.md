@@ -506,9 +506,15 @@ server. State is `SC` (`day`, `games`, `gid`, `box`).
 - `scLoad()` fetches `ESPNSB?dates=` for `SC.day` (default `luNight()`; the date bar's
   arrows, picker and Tonight button call `scGo()`); a card per game with records, score
   and tip time / live clock / Final.
+- **Header (2026-12-31)**: the arrows name the day they go to ("‹ Tue, Dec 29"), the day
+  shown sits between them (Tonight / Last night / Tomorrow under it), "Back to tonight"
+  appears only on another day. On desktop (over 820px) `#scStrip` shows every game in one
+  wrapping bar, **All games** first, and stays up over an open box score; on a phone
+  `#scBack` ("← All games") sits above the box score instead. `scPick(id)` opens a game
+  (`''` for all); `SC.busy` holds the day being fetched and a late answer is dropped.
 - Click a card: `scBox()` fetches `ESPNSUM?event=` and `drawScoreBox()` draws both teams'
   lines (MIN PTS REB AST STL BLK TO FG 3PT FT +/-, team totals, DNPs with the reason).
-  Columns are found by key name, never position. "All games" goes back.
+  Columns are found by key name, never position. "All games" (the strip, or the phone's button) goes back.
 - A player's name is `td.pn[data-player]`, so the shared player card opens; a man with no
   `RATER` row gets its "no stats on file" card.
 - It is **not** drawn by `render()`: `goTab('v-scores')` calls `scoresOpen()`, and a
